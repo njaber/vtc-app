@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Booking;
 
+use App\Booking\Event\RideBooked;
 use App\Entity\Ride;
 use App\Pricing\PriceCalculator;
 use App\Pricing\Trip;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 final readonly class RideBooker
 {
@@ -16,6 +18,7 @@ final readonly class RideBooker
         private PriceCalculator $priceCalculator,
         private EntityManagerInterface $entityManager,
         private ClockInterface $clock,
+        private EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -41,6 +44,7 @@ final readonly class RideBooker
 
         $this->entityManager->persist($ride);
         $this->entityManager->flush();
+        $this->eventDispatcher->dispatch(new RideBooked($ride));
 
         return $ride;
     }

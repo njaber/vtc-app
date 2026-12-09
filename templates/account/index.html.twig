@@ -1,0 +1,40 @@
+{% extends 'site/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}Mon espace{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Bonjour {{ customer.firstName }}</h1>
+        <a class="btn btn--primary" href="{{ path('account_book') }}">Réserver une course</a>
+    </header>
+
+    <section class="card">
+        <h2>Mes courses</h2>
+        {{ ui.ride_table(rides, false, true, 'account_ride_show') }}
+    </section>
+
+    <section class="card">
+        <h2>Mes factures</h2>
+        {% if invoices is empty %}
+            <p class="empty">Aucune facture pour le moment.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Numéro</th><th>Date</th><th>Course</th><th>Paiement</th><th class="num">TTC</th></tr></thead>
+                    <tbody>
+                        {% for invoice in invoices %}
+                            <tr>
+                                <td class="mono"><a href="{{ path('account_invoice_show', {id: invoice.id}) }}">{{ invoice.number }}</a></td>
+                                <td class="nowrap">{{ invoice.issuedAt|date('d/m/Y') }}</td>
+                                <td>{{ invoice.ride.reference }}</td>
+                                <td>{{ ui.payment_status(invoice.paymentStatus) }}</td>
+                                <td class="num nowrap">{{ invoice.totalIncludingTax.format }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

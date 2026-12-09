@@ -1,0 +1,43 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block content %}
+    <section class="hero">
+        <div>
+            <h1 class="hero__title">Votre chauffeur privé, réservé en deux minutes.</h1>
+            <p class="hero__lead">Transferts aéroport, gares, rendez-vous professionnels : prix annoncé à la réservation, chauffeur confirmé par e-mail, facture disponible en ligne.</p>
+            <div class="actions">
+                {% if is_granted('ROLE_CUSTOMER') %}
+                    <a class="btn btn--primary" href="{{ path('account_book') }}">Réserver une course</a>
+                {% else %}
+                    <a class="btn btn--primary" href="{{ path('app_register') }}">Créer un compte et réserver</a>
+                    <a class="btn" href="{{ path('app_login') }}">J'ai déjà un compte</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card estimator" data-controller="price-estimate" data-price-estimate-url-value="{{ path('api_price_estimate') }}">
+            <h2>Estimer le prix</h2>
+            <div class="field">
+                <label for="estimate-distance">Distance (km)</label>
+                <input id="estimate-distance" type="number" min="0.1" step="0.1" value="15" data-price-estimate-target="distance" data-action="input->price-estimate#update">
+            </div>
+            <label class="checkbox"><input type="checkbox" data-price-estimate-target="airport" data-action="change->price-estimate#update"> Transfert aéroport</label>
+            <p class="estimate">Prix estimé : <strong data-price-estimate-target="output">—</strong></p>
+        </div>
+    </section>
+
+    <section class="pricing">
+        <div class="card">
+            <h2>Tarif au kilomètre</h2>
+            <p>{{ pickupFee|number_format(2, ',', ' ') }} € de prise en charge + {{ pricePerKm|number_format(2, ',', ' ') }} € par km, minimum {{ minimumFare|number_format(2, ',', ' ') }} €.</p>
+        </div>
+        <div class="card">
+            <h2>Forfait aéroport</h2>
+            <p>{{ airportFlatPrice|number_format(2, ',', ' ') }} € quelle que soit la distance, pour Roissy-CDG et Orly.</p>
+        </div>
+        <div class="card">
+            <h2>Sans surprise</h2>
+            <p>Le prix affiché à la réservation est celui facturé. Annulation gratuite jusqu'à une heure avant.</p>
+        </div>
+    </section>
+{% endblock %}

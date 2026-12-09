@@ -25,13 +25,16 @@ final class RideBookingType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $builder
-            ->add('customer', EntityType::class, [
+        if ($options['with_customer']) {
+            $builder->add('customer', EntityType::class, [
                 'label' => 'Client',
                 'class' => Customer::class,
                 'query_builder' => static fn (CustomerRepository $r) => $r->createQueryBuilder('c')->orderBy('c.lastName'),
                 'placeholder' => 'Choisir un client',
-            ])
+            ]);
+        }
+
+        $builder
             ->add('pickupAddress', TextType::class, ['label' => 'Adresse de prise en charge'])
             ->add('dropoffAddress', TextType::class, ['label' => 'Adresse de destination'])
             ->add('pickupAt', DateTimeType::class, [
@@ -52,6 +55,10 @@ final class RideBookingType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults(['data_class' => RideBooking::class]);
+        $resolver->setDefaults([
+            'data_class' => RideBooking::class,
+            'with_customer' => true,
+        ]);
+        $resolver->setAllowedTypes('with_customer', 'bool');
     }
 }

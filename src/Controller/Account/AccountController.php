@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller\Account;
+
+use App\Booking\RideBooker;
+use App\Booking\RideBooking;
+use App\Booking\RideWorkflow;
+use App\Controller\AppliesRideTransitions;
+use App\Entity\Customer;
+use App\Entity\Invoice;
+use App\Entity\Ride;
+use App\Entity\User;
+use App\Form\RideBookingType;
+use App\Repository\InvoiceRepository;
+use App\Repository\RideRepository;
+use App\Security\InvoiceVoter;
+use App\Security\RideVoter;
+use Psr\Clock\ClockInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+#[Route('/mon-compte')]
+final class AccountController extends AbstractController
+{
+    use AppliesRideTransitions;
+
+    #[Route('', name: 'account_index', methods: ['GET'])]
+    public function index(#[CurrentUser] User $user, RideRepository $rides, InvoiceRepository $invoices): Response
+    {
+        $customer = $this->customerOf($user);
+
+        return $this->render('account/index.html.twig', [
+            'customer' => $customer,
+            'rides' => $rides->findForCustomer($customer),
+            'invoices' => $invoices->findForCustomer($customer),
+        ]);
+    }
+
+    #[Route('/reserver', name: 'account_book', methods: ['GET', 'POST'])]
+    public function book(#[CurrentUser] User $user, Request $request, RideBooker $booker, ClockInterface $clock): Response
+    {
+        $booking = new RideBooking();
+        $booking->customer = $this->customerOf($user);
+        $inTwoHours = $clock->now()->modify('+2 hours');
+        $booking->pickupAt = $inTwoHours->setTime((int) $inTwoHours->format('H'), 0);
+
+        $form = $this->createForm(RideBookingType::class, $booking, ['with_customer' => false])->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $ride = $booker->book($booking);
+            $this->addFlash('success', \sprintf('Course %s réservée pour %s. Un e-mail de confirmation vous a été envoyé.', $ride->getReference(), $ride->getPrice()->format()));
+
+            return $this->redirectToRoute('account_ride_show', ['id' => $ride->getId()], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->render('account/book.html.twig', ['form' => $form]);
+    }
+
+    #[Route('/courses/{id}', name: 'account_ride_show', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
+    #[IsGranted(RideVoter::VIEW, 'ride')]
+    public function showRide(Ride $ride): Response
+    {
+        return $this->render('account/ride_show.html.twig', ['ride' => $ride]);
+    }
+
+    #[Route('/courses/{id}/annuler', name: 'account_ride_cancel', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
+    #[IsGranted(RideVoter::VIEW, 'ride')]
+    public function cancelRide(Request $request, Ride $ride, RideWorkflow $workflow): Response
+    {
+        $this->denyUnlessValidRideToken($request);
+
+        if (!$this->isGranted(RideVoter::CANCEL, $ride)) {
+            $this->addFlash('error', 'Cette course ne peut plus être annulée en ligne : contactez-nous.');
+
+            return $this->redirectToRoute('account_ride_show', ['id' => $ride->getId()], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->applyTransition(fn () => $workflow->cancel($ride), 'Course annulée.', 'account_ride_show', ['id' => $ride->getId()]);
+    }
+
+    #[Route('/factures/{id}', name: 'account_invoice_show', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
+    #[IsGranted(InvoiceVoter::VIEW, 'invoice')]
+    public function showInvoice(Invoice $invoice): Response
+    {
+        return $this->render('account/invoice_show.html.twig', ['invoice' => $invoice]);
+    }
+
+    private function customerOf(User $user): Customer
+    {
+        return $user->getCustomer() ?? throw $this->createAccessDeniedException('Aucun dossier client associé à ce compte.');
+    }
+}

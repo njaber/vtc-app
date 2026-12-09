@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Billing\PaymentData;
+use App\Billing\PaymentRecorder;
 use App\Booking\RideBooker;
 use App\Booking\RideBooking;
 use App\Booking\RideWorkflow;
 use App\Entity\Customer;
 use App\Entity\Driver;
+use App\Entity\PaymentMethod;
+use App\Entity\Ride;
 use App\Entity\User;
+use App\Security\AccountProvisioner;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
@@ -23,12 +28,16 @@ final readonly class LoadDemoDataCommand
 {
     private const string ADMIN_EMAIL = 'admin@vtc.local';
     private const string ADMIN_PASSWORD = 'admin1234';
+    private const string DRIVER_PASSWORD = 'chauffeur1234';
+    private const string CUSTOMER_PASSWORD = 'client1234';
 
     public function __construct(
         private EntityManagerInterface $entityManager,
         private UserPasswordHasherInterface $hasher,
         private RideBooker $booker,
         private RideWorkflow $workflow,
+        private AccountProvisioner $provisioner,
+        private PaymentRecorder $payments,
         #[Autowire('%kernel.environment%')]
         private string $environment,
     ) {
@@ -68,6 +77,33 @@ final readonly class LoadDemoDataCommand
 
         $this->entityManager->flush();
 
+        $this->provisioner->createForDriver($drivers[0], self::DRIVER_PASSWORD);
+        $this->provisioner->createForDriver($drivers[1], self::DRIVER_PASSWORD);
+        $this->provisioner->createForCustomer($customers[0], self::CUSTOMER_PASSWORD);
+
+        $history = [
+            [0, 'Aéroport Paris-Charles de Gaulle', '12 rue de Rivoli, Paris', '-20 days 18:30', 33.5, true, 0, PaymentMethod::Card, null],
+            [1, 'La Défense, Puteaux', 'Gare du Nord, Paris', '-12 days 08:15', 11.2, false, 1, PaymentMethod::Transfer, null],
+            [3, 'Gare de Meaux', 'Aéroport Paris-Orly', '-6 days 05:45', 68.0, true, 0, PaymentMethod::Cash, 3000],
+            [2, '3 place de la Bastille, Paris', 'Vincennes', '-3 days 21:00', 7.4, false, 1, null, null],
+        ];
+
+        foreach ($history as [$c, $from, $to, $when, $km, $airport, $d, $method, $partialCents]) {
+            $ride = $this->book($customers[$c], $from, $to, $when, $km, $airport, 1);
+            $this->workflow->assign($ride, $drivers[$d]);
+            $this->workflow->start($ride);
+            $this->workflow->complete($ride);
+            $this->entityManager->refresh($ride);
+
+            if (null !== $method && null !== $ride->getInvoice()) {
+                $payment = new PaymentData();
+                $payment->amountCents = $partialCents ?? $ride->getInvoice()->getBalance()->cents;
+                $payment->method = $method;
+                $payment->paidAt = $ride->getPickupAt()->setTime(0, 0);
+                $this->payments->record($ride->getInvoice(), $payment);
+            }
+        }
+
         $trips = [
             [0, '12 rue de Rivoli, Paris', 'Aéroport Paris-Charles de Gaulle', '+1 day 06:30', 34.0, true, 2],
             [1, 'Gare de Lyon, Paris', '45 avenue de la République, Montreuil', '+1 day 09:00', 8.5, false, 1],
@@ -79,15 +115,7 @@ final readonly class LoadDemoDataCommand
 
         $rides = [];
         foreach ($trips as [$c, $from, $to, $when, $km, $airport, $pax]) {
-            $booking = new RideBooking();
-            $booking->customer = $customers[$c];
-            $booking->pickupAddress = $from;
-            $booking->dropoffAddress = $to;
-            $booking->pickupAt = new \DateTimeImmutable($when);
-            $booking->distanceKm = $km;
-            $booking->toAirport = $airport;
-            $booking->passengers = $pax;
-            $rides[] = $this->booker->book($booking);
+            $rides[] = $this->book($customers[$c], $from, $to, $when, $km, $airport, $pax);
         }
 
         $this->workflow->assign($rides[0], $drivers[0]);
@@ -98,10 +126,13 @@ final readonly class LoadDemoDataCommand
         $this->workflow->cancel($rides[4]);
 
         $io->success('Données de démonstration chargées.');
-        $io->definitionList(
-            ['Connexion' => self::ADMIN_EMAIL],
-            ['Mot de passe' => self::ADMIN_PASSWORD],
-        );
+        $io->table(['Profil', 'E-mail', 'Mot de passe'], [
+            ['Administrateur', self::ADMIN_EMAIL, self::ADMIN_PASSWORD],
+            ['Chauffeur', $drivers[0]->getEmail(), self::DRIVER_PASSWORD],
+            ['Chauffeur', $drivers[1]->getEmail(), self::DRIVER_PASSWORD],
+            ['Client', $customers[0]->getEmail(), self::CUSTOMER_PASSWORD],
+        ]);
+        $io->note('Les e-mails de démonstration attendent dans la file : bin/console messenger:consume async, puis http://127.0.0.1:8025 (Mailpit).');
 
         return Command::SUCCESS;
     }
@@ -109,8 +140,22 @@ final readonly class LoadDemoDataCommand
     private function purge(): void
     {
         $connection = $this->entityManager->getConnection();
-        $connection->executeStatement('TRUNCATE invoice, ride, customer, driver, "user" RESTART IDENTITY CASCADE');
+        $connection->executeStatement('TRUNCATE payment, invoice, ride, "user", customer, driver, messenger_messages RESTART IDENTITY CASCADE');
         $this->entityManager->clear();
+    }
+
+    private function book(Customer $customer, string $from, string $to, string $when, float $km, bool $airport, int $passengers): Ride
+    {
+        $booking = new RideBooking();
+        $booking->customer = $customer;
+        $booking->pickupAddress = $from;
+        $booking->dropoffAddress = $to;
+        $booking->pickupAt = new \DateTimeImmutable($when);
+        $booking->distanceKm = $km;
+        $booking->toAirport = $airport;
+        $booking->passengers = $passengers;
+
+        return $this->booker->book($booking);
     }
 
     /**

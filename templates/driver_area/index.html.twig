@@ -1,0 +1,20 @@
+{% extends 'site/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}Mes courses{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Bonjour {{ driver.firstName }}</h1>
+    </header>
+
+    <section class="card">
+        <h2>À venir et en cours</h2>
+        {{ ui.ride_table(active, true, false, 'driver_area_ride_show') }}
+    </section>
+
+    <section class="card">
+        <h2>Historique</h2>
+        {{ ui.ride_table(history, true, false, 'driver_area_ride_show') }}
+    </section>
+{% endblock %}

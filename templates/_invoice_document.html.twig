@@ -1,0 +1,36 @@
+{% import '_macros.html.twig' as ui %}
+<article class="card invoice">
+    <header class="invoice__header">
+        <div>
+            <p class="invoice__brand"><span class="brand__logo">V</span> VTC Manager</p>
+        </div>
+        <div class="invoice__meta">
+            <p class="invoice__title">Facture</p>
+            <p class="mono">{{ invoice.number }}</p>
+            <p>Émise le {{ invoice.issuedAt|date('d/m/Y') }}</p>
+            <p class="no-print">{{ ui.payment_status(invoice.paymentStatus) }}</p>
+        </div>
+    </header>
+
+    <section class="invoice__billed">
+        <p class="muted">Facturé à</p>
+        <p><strong>{{ invoice.billedName }}</strong></p>
+        {% if invoice.billedCompany %}<p>{{ invoice.billedCompany }}</p>{% endif %}
+        <p>{{ invoice.billedEmail }}</p>
+    </section>
+
+    <table class="table invoice__lines">
+        <thead><tr><th>Désignation</th><th class="num">Montant HT</th></tr></thead>
+        <tbody><tr><td>{{ invoice.description }}</td><td class="num nowrap">{{ invoice.totalExcludingTax.format }}</td></tr></tbody>
+    </table>
+
+    <dl class="invoice__totals">
+        <dt>Total HT</dt><dd>{{ invoice.totalExcludingTax.format }}</dd>
+        <dt>TVA {{ invoice.vatRate }} %</dt><dd>{{ invoice.vatAmount.format }}</dd>
+        <dt class="invoice__grand">Total TTC</dt><dd class="invoice__grand">{{ invoice.totalIncludingTax.format }}</dd>
+        {% if invoice.amountPaid.cents > 0 %}
+            <dt>Déjà réglé</dt><dd>{{ invoice.amountPaid.format }}</dd>
+            <dt><strong>Reste à payer</strong></dt><dd><strong>{{ invoice.balance.format }}</strong></dd>
+        {% endif %}
+    </dl>
+</article>

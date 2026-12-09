@@ -9,7 +9,7 @@
     </form>
 {% endmacro %}
 
-{% macro ride_table(rides, show_customer = true, show_driver = true) %}
+{% macro ride_table(rides, show_customer = true, show_driver = true, route = 'ride_show') %}
     {% if rides is empty %}
         <p class="empty">Aucune course.</p>
     {% else %}
@@ -29,7 +29,7 @@
                 <tbody>
                     {% for ride in rides %}
                         <tr>
-                            <td><a href="{{ path('ride_show', {id: ride.id}) }}">{{ ride.reference }}</a></td>
+                            <td><a href="{{ path(route, {id: ride.id}) }}">{{ ride.reference }}</a></td>
                             <td class="nowrap">{{ ride.pickupAt|date('d/m/Y H:i') }}</td>
                             {% if show_customer %}<td>{{ ride.customer.fullName }}</td>{% endif %}
                             <td class="route">{{ ride.pickupAddress }} <span class="muted">→</span> {{ ride.dropoffAddress }}</td>
@@ -42,4 +42,8 @@
             </table>
         </div>
     {% endif %}
+{% endmacro %}
+
+{% macro payment_status(status) %}
+    <span class="badge badge--payment-{{ status.value }}">{{ status.label }}</span>
 {% endmacro %}

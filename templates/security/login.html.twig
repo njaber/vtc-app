@@ -1,12 +1,12 @@
-{% extends 'base.html.twig' %}
+{% extends 'site/layout.html.twig' %}
 
 {% block title %}Connexion{% endblock %}
 
-{% block public %}
-    <main class="login">
-        <form method="post" class="card login__card">
-            <h1 class="login__title"><span class="brand__logo">V</span> VTC Manager</h1>
-            <p class="muted">Connectez-vous au back-office.</p>
+{% block content %}
+    <div class="auth">
+        <form method="post" class="card auth__card">
+            <h1 class="auth__title">Connexion</h1>
+            <p class="muted">Clients, chauffeurs et équipe : un seul accès.</p>
 
             {% if error %}
                 <div class="flash flash--error">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
@@ -24,6 +24,7 @@
             <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('authenticate') }}">
 
             <button class="btn btn--primary btn--block" type="submit">Se connecter</button>
+            <p class="auth__alt">Pas encore client ? <a href="{{ path('app_register') }}">Créer un compte</a></p>
         </form>
-    </main>
+    </div>
 {% endblock %}

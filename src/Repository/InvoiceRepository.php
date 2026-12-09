@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\Customer;
 use App\Entity\Invoice;
+use App\Entity\InvoicePaymentStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -21,9 +23,43 @@ class InvoiceRepository extends ServiceEntityRepository
     /**
      * @return list<Invoice>
      */
-    public function findLatestFirst(): array
+    public function findByPaymentStatus(?InvoicePaymentStatus $status): array
     {
-        return $this->findBy([], ['issuedAt' => 'DESC', 'id' => 'DESC']);
+        $qb = $this->createQueryBuilder('i')
+            ->orderBy('i.issuedAt', 'DESC')
+            ->addOrderBy('i.id', 'DESC');
+
+        match ($status) {
+            InvoicePaymentStatus::Unpaid => $qb->andWhere('i.paidCents = 0'),
+            InvoicePaymentStatus::PartiallyPaid => $qb->andWhere('i.paidCents > 0 AND i.paidCents < i.totalCents'),
+            InvoicePaymentStatus::Paid => $qb->andWhere('i.paidCents = i.totalCents'),
+            null => null,
+        };
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * @return list<Invoice>
+     */
+    public function findForCustomer(Customer $customer): array
+    {
+        return $this->createQueryBuilder('i')
+            ->addSelect('r')
+            ->join('i.ride', 'r')
+            ->andWhere('r.customer = :customer')
+            ->setParameter('customer', $customer)
+            ->orderBy('i.issuedAt', 'DESC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function outstandingCents(): int
+    {
+        return (int) $this->createQueryBuilder('i')
+            ->select('COALESCE(SUM(i.totalCents - i.paidCents), 0)')
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 
     public function lastNumberForYear(int $year): ?string

@@ -1,0 +1,11 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block title %}Réserver une course{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Réserver une course</h1>
+    </header>
+
+    {{ include('_ride_booking_form.html.twig', {cancel_url: path('account_index')}) }}
+{% endblock %}

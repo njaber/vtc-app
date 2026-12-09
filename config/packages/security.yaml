@@ -19,7 +19,7 @@ security:
                 login_path: app_login
                 check_path: app_login
                 enable_csrf: true
-                default_target_path: app_dashboard
+                default_target_path: app_after_login
             logout:
                 path: app_logout
                 target: app_login
@@ -28,8 +28,10 @@ security:
                 lifetime: 604800
 
     access_control:
-        - { path: ^/connexion$, roles: PUBLIC_ACCESS }
-        - { path: ^/, roles: ROLE_ADMIN }
+        - { path: ^/admin, roles: ROLE_ADMIN }
+        - { path: ^/chauffeur, roles: ROLE_DRIVER }
+        - { path: ^/mon-compte, roles: ROLE_CUSTOMER }
+        - { path: ^/connexion/suite, roles: IS_AUTHENTICATED }
 
 when@test:
     security:

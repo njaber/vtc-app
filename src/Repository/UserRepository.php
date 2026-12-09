@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\Customer;
+use App\Entity\Driver;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -29,5 +31,20 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
 
         $user->setPassword($newHashedPassword);
         $this->getEntityManager()->flush();
+    }
+
+    public function emailIsTaken(string $email): bool
+    {
+        return null !== $this->findOneBy(['email' => mb_strtolower(trim($email))]);
+    }
+
+    public function findOneByDriver(Driver $driver): ?User
+    {
+        return $this->findOneBy(['driver' => $driver]);
+    }
+
+    public function findOneByCustomer(Customer $customer): ?User
+    {
+        return $this->findOneBy(['customer' => $customer]);
     }
 }

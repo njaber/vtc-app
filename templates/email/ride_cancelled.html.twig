@@ -1,0 +1,13 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    {% if recipient == 'driver' %}
+        <p>Bonjour {{ ride.driver.firstName }},</p>
+        <p>La course suivante a été annulée. Elle est retirée de votre planning.</p>
+        {{ include('email/_ride_summary.html.twig', {show_price: false}) }}
+    {% else %}
+        <p>Bonjour {{ ride.customer.firstName }},</p>
+        <p>Votre course a bien été annulée. Aucun montant ne vous sera facturé.</p>
+        {{ include('email/_ride_summary.html.twig') }}
+    {% endif %}
+{% endblock %}

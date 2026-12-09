@@ -1,0 +1,41 @@
+{% extends 'site/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}Course {{ ride.reference }}{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Course {{ ride.reference }} {{ ui.status(ride.status) }}</h1>
+        <div class="actions">
+            {% if ride.status.canBeStarted %}
+                {{ ui.post_button(path('driver_area_ride_start', {id: ride.id}), 'Démarrer la course', 'ride-action', 'btn btn--primary') }}
+            {% endif %}
+            {% if ride.status.canBeCompleted %}
+                {{ ui.post_button(path('driver_area_ride_complete', {id: ride.id}), 'Terminer la course', 'ride-action', 'btn btn--primary', 'Le client est arrivé à destination ?') }}
+            {% endif %}
+            <a class="btn btn--ghost" href="{{ path('driver_area_index') }}">Retour</a>
+        </div>
+    </header>
+
+    <div class="grid-2 grid-2--top">
+        <section class="card">
+            <h2>Trajet</h2>
+            <dl class="details">
+                <dt>Prise en charge</dt><dd>{{ ride.pickupAt|date('d/m/Y à H:i') }}</dd>
+                <dt>Départ</dt><dd><a href="https://www.google.com/maps/search/?api=1&query={{ ride.pickupAddress|url_encode }}" target="_blank" rel="noopener">{{ ride.pickupAddress }}</a></dd>
+                <dt>Destination</dt><dd><a href="https://www.google.com/maps/search/?api=1&query={{ ride.dropoffAddress|url_encode }}" target="_blank" rel="noopener">{{ ride.dropoffAddress }}</a></dd>
+                <dt>Distance</dt><dd>{{ ride.distanceKm|number_format(1, ',', ' ') }} km</dd>
+                <dt>Passagers</dt><dd>{{ ride.passengers }}</dd>
+                {% if ride.notes %}<dt>Remarques</dt><dd>{{ ride.notes|nl2br }}</dd>{% endif %}
+            </dl>
+        </section>
+
+        <section class="card">
+            <h2>Client</h2>
+            <dl class="details">
+                <dt>Nom</dt><dd>{{ ride.customer.fullName }}</dd>
+                <dt>Téléphone</dt><dd><a href="tel:{{ ride.customer.phone|replace({' ': ''}) }}">{{ ride.customer.phone }}</a></dd>
+            </dl>
+        </section>
+    </div>
+{% endblock %}

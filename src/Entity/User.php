@@ -30,6 +30,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private string $password = '';
 
+    #[ORM\OneToOne]
+    #[ORM\JoinColumn(unique: true, onDelete: 'CASCADE')]
+    private ?Driver $driver = null;
+
+    #[ORM\OneToOne]
+    #[ORM\JoinColumn(unique: true, onDelete: 'CASCADE')]
+    private ?Customer $customer = null;
+
     /**
      * @param list<string> $roles
      */
@@ -37,6 +45,22 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $this->email = mb_strtolower($email);
         $this->roles = $roles;
+    }
+
+    public static function forDriver(Driver $driver): self
+    {
+        $user = new self((string) $driver->getEmail(), ['ROLE_DRIVER']);
+        $user->driver = $driver;
+
+        return $user;
+    }
+
+    public static function forCustomer(Customer $customer): self
+    {
+        $user = new self((string) $customer->getEmail(), ['ROLE_CUSTOMER']);
+        $user->customer = $customer;
+
+        return $user;
     }
 
     public function getId(): ?int
@@ -67,6 +91,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setPassword(string $hashedPassword): void
     {
         $this->password = $hashedPassword;
+    }
+
+    public function getDriver(): ?Driver
+    {
+        return $this->driver;
+    }
+
+    public function getCustomer(): ?Customer
+    {
+        return $this->customer;
     }
 
     #[\Deprecated]

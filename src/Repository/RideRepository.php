@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\Customer;
 use App\Entity\Driver;
 use App\Entity\Ride;
 use App\Entity\RideStatus;
@@ -67,6 +68,21 @@ class RideRepository extends ServiceEntityRepository
             ->join('r.customer', 'c')
             ->andWhere('r.driver = :driver')
             ->setParameter('driver', $driver)
+            ->orderBy('r.pickupAt', 'DESC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return list<Ride>
+     */
+    public function findForCustomer(Customer $customer): array
+    {
+        return $this->createQueryBuilder('r')
+            ->addSelect('d')
+            ->leftJoin('r.driver', 'd')
+            ->andWhere('r.customer = :customer')
+            ->setParameter('customer', $customer)
             ->orderBy('r.pickupAt', 'DESC')
             ->getQuery()
             ->getResult();

@@ -1,0 +1,31 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <header class="topbar">
+        <div class="topbar__inner">
+            <a class="brand brand--dark" href="{{ path('app_home') }}"><span class="brand__logo">V</span> VTC Manager</a>
+            <nav class="topnav">
+                {% if is_granted('ROLE_ADMIN') %}
+                    <a href="{{ path('app_dashboard') }}">Back-office</a>
+                {% endif %}
+                {% if is_granted('ROLE_DRIVER') %}
+                    <a href="{{ path('driver_area_index') }}">Mes courses</a>
+                {% endif %}
+                {% if is_granted('ROLE_CUSTOMER') %}
+                    <a href="{{ path('account_book') }}">Réserver</a>
+                    <a href="{{ path('account_index') }}">Mon espace</a>
+                {% endif %}
+                {% if app.user %}
+                    <a href="{{ path('app_logout') }}" data-turbo="false">Se déconnecter</a>
+                {% else %}
+                    <a href="{{ path('app_login') }}">Connexion</a>
+                    <a class="btn btn--primary" href="{{ path('app_register') }}">Créer un compte</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+    <main class="site">
+        {{ include('_flashes.html.twig') }}
+        {% block content %}{% endblock %}
+    </main>
+{% endblock %}

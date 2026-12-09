@@ -16,7 +16,7 @@ final class RideLifecycleTest extends AppWebTestCase
         $customer = $this->createCustomer();
         $driver = $this->createDriver();
 
-        $this->client->request('GET', '/courses/nouvelle?client='.$customer->getId());
+        $this->client->request('GET', '/admin/courses/nouvelle?client='.$customer->getId());
         $this->client->submitForm('Réserver', [
             'ride_booking[pickupAddress]' => 'Gare de Lyon, Paris',
             'ride_booking[dropoffAddress]' => 'Montreuil',
@@ -55,7 +55,7 @@ final class RideLifecycleTest extends AppWebTestCase
         $this->logIn();
         $this->createCustomer();
 
-        $this->client->request('GET', '/courses/nouvelle');
+        $this->client->request('GET', '/admin/courses/nouvelle');
         $this->client->submitForm('Réserver', [
             'ride_booking[pickupAddress]' => '',
             'ride_booking[dropoffAddress]' => 'Montreuil',
@@ -75,7 +75,7 @@ final class RideLifecycleTest extends AppWebTestCase
         $pickupAt = (new \DateTimeImmutable('+1 day'))->format('Y-m-d\T10:00');
 
         foreach (['10:00', '10:30'] as $time) {
-            $this->client->request('GET', '/courses/nouvelle?client='.$customer->getId());
+            $this->client->request('GET', '/admin/courses/nouvelle?client='.$customer->getId());
             $this->client->submitForm('Réserver', [
                 'ride_booking[pickupAddress]' => 'Paris',
                 'ride_booking[dropoffAddress]' => 'Orly',

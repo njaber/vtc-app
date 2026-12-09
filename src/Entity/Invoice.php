@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Billing\InvalidPayment;
 use App\Repository\InvoiceRepository;
 use App\Shared\Money;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -45,6 +48,14 @@ class Invoice
     #[ORM\Column]
     private \DateTimeImmutable $issuedAt;
 
+    #[ORM\Column(options: ['default' => 0])]
+    private int $paidCents = 0;
+
+    /** @var Collection<int, Payment> */
+    #[ORM\OneToMany(targetEntity: Payment::class, mappedBy: 'invoice', cascade: ['persist'])]
+    #[ORM\OrderBy(['paidAt' => 'ASC', 'id' => 'ASC'])]
+    private Collection $payments;
+
     public function __construct(string $number, Ride $ride, int $vatRate, \DateTimeImmutable $issuedAt)
     {
         if (RideStatus::Completed !== $ride->getStatus()) {
@@ -72,6 +83,28 @@ class Invoice
         $this->totalCents = $ride->getPrice()->cents;
         $this->vatRate = $vatRate;
         $this->issuedAt = $issuedAt;
+        $this->payments = new ArrayCollection();
+    }
+
+    public function recordPayment(
+        Money $amount,
+        PaymentMethod $method,
+        \DateTimeImmutable $paidAt,
+        ?string $reference,
+        \DateTimeImmutable $recordedAt,
+    ): Payment {
+        if (0 === $amount->cents) {
+            throw InvalidPayment::notPositive();
+        }
+        if ($amount->cents > $this->getBalance()->cents) {
+            throw InvalidPayment::exceedsBalance($this->getBalance());
+        }
+
+        $payment = new Payment($this, $amount, $method, $paidAt, $reference, $recordedAt);
+        $this->payments->add($payment);
+        $this->paidCents += $amount->cents;
+
+        return $payment;
     }
 
     public function getId(): ?int
@@ -132,5 +165,30 @@ class Invoice
     public function getVatAmount(): Money
     {
         return $this->getTotalIncludingTax()->subtract($this->getTotalExcludingTax());
+    }
+
+    public function getAmountPaid(): Money
+    {
+        return Money::fromCents($this->paidCents);
+    }
+
+    public function getBalance(): Money
+    {
+        return $this->getTotalIncludingTax()->subtract($this->getAmountPaid());
+    }
+
+    public function getPaymentStatus(): InvoicePaymentStatus
+    {
+        return match (true) {
+            0 === $this->paidCents => InvoicePaymentStatus::Unpaid,
+            $this->paidCents < $this->totalCents => InvoicePaymentStatus::PartiallyPaid,
+            default => InvoicePaymentStatus::Paid,
+        };
+    }
+
+    /** @return Collection<int, Payment> */
+    public function getPayments(): Collection
+    {
+        return $this->payments;
     }
 }

@@ -1,0 +1,76 @@
+{% extends 'admin/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}Course {{ ride.reference }}{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Course {{ ride.reference }} {{ ui.status(ride.status) }}</h1>
+        <div class="actions">
+            {% if ride.status.canBeStarted %}
+                {{ ui.post_button(path('ride_start', {id: ride.id}), 'Démarrer', 'ride-action', 'btn btn--primary') }}
+            {% endif %}
+            {% if ride.status.canBeCompleted %}
+                {{ ui.post_button(path('ride_complete', {id: ride.id}), 'Terminer et facturer', 'ride-action', 'btn btn--primary') }}
+            {% endif %}
+            {% if ride.status.canBeCancelled %}
+                {{ ui.post_button(path('ride_cancel', {id: ride.id}), 'Annuler la course', 'ride-action', 'btn btn--danger', 'Annuler cette course ?') }}
+            {% endif %}
+            {% if ride.invoice %}
+                <a class="btn" href="{{ path('invoice_show', {id: ride.invoice.id}) }}">Facture {{ ride.invoice.number }}</a>
+            {% endif %}
+        </div>
+    </header>
+
+    <div class="grid-2 grid-2--top">
+        <section class="card">
+            <h2>Trajet</h2>
+            <dl class="details">
+                <dt>Prise en charge</dt><dd>{{ ride.pickupAt|date('d/m/Y à H:i') }}</dd>
+                <dt>Départ</dt><dd>{{ ride.pickupAddress }}</dd>
+                <dt>Destination</dt><dd>{{ ride.dropoffAddress }}</dd>
+                <dt>Distance</dt><dd>{{ ride.distanceKm|number_format(1, ',', ' ') }} km</dd>
+                <dt>Passagers</dt><dd>{{ ride.passengers }}</dd>
+                <dt>Tarif</dt><dd><strong>{{ ride.price.format }}</strong> {{ ride.toAirport ? '(forfait aéroport)' : '' }}</dd>
+                {% if ride.notes %}<dt>Remarques</dt><dd>{{ ride.notes|nl2br }}</dd>{% endif %}
+            </dl>
+        </section>
+
+        <section class="card">
+            <h2>Client</h2>
+            <dl class="details">
+                <dt>Nom</dt><dd><a href="{{ path('customer_show', {id: ride.customer.id}) }}">{{ ride.customer.fullName }}</a></dd>
+                <dt>Téléphone</dt><dd>{{ ride.customer.phone }}</dd>
+                <dt>E-mail</dt><dd>{{ ride.customer.email }}</dd>
+            </dl>
+
+            <h2>Chauffeur</h2>
+            {% if ride.driver %}
+                <dl class="details">
+                    <dt>Nom</dt><dd><a href="{{ path('driver_show', {id: ride.driver.id}) }}">{{ ride.driver.fullName }}</a></dd>
+                    <dt>Véhicule</dt><dd>{{ ride.driver.vehicleModel }} · <span class="mono">{{ ride.driver.licensePlate }}</span></dd>
+                    <dt>Téléphone</dt><dd>{{ ride.driver.phone }}</dd>
+                </dl>
+            {% else %}
+                <p class="muted">Aucun chauffeur affecté.</p>
+            {% endif %}
+
+            {% if ride.status.canBeAssigned %}
+                {{ form_start(assignForm, {attr: {class: 'assign-form'}}) }}
+                    {{ form_row(assignForm.driver) }}
+                    <button class="btn btn--primary" type="submit">{{ ride.driver ? 'Changer de chauffeur' : 'Affecter' }}</button>
+                {{ form_end(assignForm) }}
+            {% endif %}
+        </section>
+    </div>
+
+    <section class="card">
+        <h2>Historique</h2>
+        <ul class="timeline">
+            <li>Réservée le {{ ride.bookedAt|date('d/m/Y à H:i') }}</li>
+            {% if ride.startedAt %}<li>Démarrée le {{ ride.startedAt|date('d/m/Y à H:i') }}</li>{% endif %}
+            {% if ride.completedAt %}<li>Terminée le {{ ride.completedAt|date('d/m/Y à H:i') }}</li>{% endif %}
+            {% if ride.cancelledAt %}<li>Annulée le {{ ride.cancelledAt|date('d/m/Y à H:i') }}</li>{% endif %}
+        </ul>
+    </section>
+{% endblock %}

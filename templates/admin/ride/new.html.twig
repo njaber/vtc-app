@@ -1,0 +1,11 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Nouvelle course{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Nouvelle course</h1>
+    </header>
+
+    {{ include('_ride_booking_form.html.twig', {cancel_url: path('ride_index')}) }}
+{% endblock %}

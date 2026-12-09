@@ -1,0 +1,8 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    <p>Bonjour {{ ride.customer.firstName }},</p>
+    <p>Votre chauffeur est <strong>{{ ride.driver.firstName }}</strong>, à bord d'un véhicule <strong>{{ ride.driver.vehicleModel }}</strong> immatriculé <strong>{{ ride.driver.licensePlate }}</strong>.</p>
+    {{ include('email/_ride_summary.html.twig') }}
+    {{ include('email/_button.html.twig', {url: url('account_ride_show', {id: ride.id}), label: 'Voir ma réservation'}) }}
+{% endblock %}

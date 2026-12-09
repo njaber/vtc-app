@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Booking\RideBooker;
+use App\Booking\RideBooking;
+use App\Booking\RideWorkflow;
 use App\Entity\Customer;
 use App\Entity\Driver;
+use App\Entity\Ride;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -19,7 +23,7 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $this->client = static::createClient();
         $this->entityManager()->getConnection()
-            ->executeStatement('TRUNCATE invoice, ride, customer, driver, "user" RESTART IDENTITY CASCADE');
+            ->executeStatement('TRUNCATE payment, invoice, ride, "user", customer, driver RESTART IDENTITY CASCADE');
     }
 
     protected function entityManager(): EntityManagerInterface
@@ -27,9 +31,9 @@ abstract class AppWebTestCase extends WebTestCase
         return static::getContainer()->get(EntityManagerInterface::class);
     }
 
-    protected function logIn(): User
+    protected function logIn(?User $user = null): User
     {
-        $user = new User('admin@test.local');
+        $user ??= new User('admin@test.local');
         $user->setPassword('unused');
         $this->entityManager()->persist($user);
         $this->entityManager()->flush();
@@ -38,12 +42,12 @@ abstract class AppWebTestCase extends WebTestCase
         return $user;
     }
 
-    protected function createCustomer(): Customer
+    protected function createCustomer(string $email = 'claire@example.com'): Customer
     {
         $customer = new Customer();
         $customer->setFirstName('Claire');
         $customer->setLastName('Martin');
-        $customer->setEmail('claire@example.com');
+        $customer->setEmail($email);
         $customer->setPhone('06 12 34 56 78');
         $this->entityManager()->persist($customer);
         $this->entityManager()->flush();
@@ -66,5 +70,22 @@ abstract class AppWebTestCase extends WebTestCase
         $this->entityManager()->flush();
 
         return $driver;
+    }
+
+    protected function bookRide(Customer $customer, string $pickupAt = '+1 day', float $distanceKm = 12): Ride
+    {
+        $booking = new RideBooking();
+        $booking->customer = $customer;
+        $booking->pickupAddress = 'Gare de Lyon, Paris';
+        $booking->dropoffAddress = 'Montreuil';
+        $booking->pickupAt = new \DateTimeImmutable($pickupAt);
+        $booking->distanceKm = $distanceKm;
+
+        return static::getContainer()->get(RideBooker::class)->book($booking);
+    }
+
+    protected function workflow(): RideWorkflow
+    {
+        return static::getContainer()->get(RideWorkflow::class);
     }
 }

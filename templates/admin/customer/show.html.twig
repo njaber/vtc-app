@@ -1,0 +1,47 @@
+{% extends 'admin/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}{{ customer.fullName }}{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>{{ customer.fullName }}</h1>
+        <div class="actions">
+            <a class="btn btn--primary" href="{{ path('ride_new', {client: customer.id}) }}">Réserver une course</a>
+            <a class="btn" href="{{ path('customer_edit', {id: customer.id}) }}">Modifier</a>
+            {% if customer.rides is empty %}
+                {{ ui.post_button(path('customer_delete', {id: customer.id}), 'Supprimer', 'delete', 'btn btn--danger', 'Supprimer ce client ?') }}
+            {% endif %}
+        </div>
+    </header>
+
+    <section class="card">
+        <dl class="details">
+            <dt>E-mail</dt><dd><a href="mailto:{{ customer.email }}">{{ customer.email }}</a></dd>
+            <dt>Téléphone</dt><dd><a href="tel:{{ customer.phone|replace({' ': ''}) }}">{{ customer.phone }}</a></dd>
+            <dt>Société</dt><dd>{{ customer.company ?? '—' }}</dd>
+            <dt>Client depuis</dt><dd>{{ customer.createdAt|date('d/m/Y') }}</dd>
+        </dl>
+    </section>
+
+    <section class="card">
+        <h2>Accès en ligne</h2>
+        {% if account %}
+            <p>Ce client se connecte avec <strong>{{ account.email }}</strong>.</p>
+        {% else %}
+            <p class="muted">Aucun accès. Définissez un mot de passe initial : le client se connectera avec {{ customer.email }}.</p>
+            {{ form_start(accessForm, {attr: {class: 'access-form'}}) }}
+                <div class="grid-2">
+                    {{ form_row(accessForm.plainPassword.first) }}
+                    {{ form_row(accessForm.plainPassword.second) }}
+                </div>
+                <button class="btn" type="submit">Créer l'accès</button>
+            {{ form_end(accessForm) }}
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>Courses</h2>
+        {{ ui.ride_table(customer.rides, false) }}
+    </section>
+{% endblock %}

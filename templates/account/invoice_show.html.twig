@@ -1,0 +1,15 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block title %}Facture {{ invoice.number }}{% endblock %}
+
+{% block content %}
+    <header class="page-header no-print">
+        <h1>Facture {{ invoice.number }}</h1>
+        <div class="actions">
+            <button class="btn btn--primary" type="button" onclick="window.print()">Imprimer / PDF</button>
+            <a class="btn btn--ghost" href="{{ path('account_index') }}">Retour</a>
+        </div>
+    </header>
+
+    {{ include('_invoice_document.html.twig') }}
+{% endblock %}

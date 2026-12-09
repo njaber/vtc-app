@@ -1,0 +1,53 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Facture {{ invoice.number }}{% endblock %}
+
+{% block content %}
+    <header class="page-header no-print">
+        <h1>Facture {{ invoice.number }}</h1>
+        <div class="actions">
+            <button class="btn btn--primary" type="button" onclick="window.print()">Imprimer / PDF</button>
+            <a class="btn" href="{{ path('ride_show', {id: invoice.ride.id}) }}">Voir la course</a>
+        </div>
+    </header>
+
+    {{ include('_invoice_document.html.twig') }}
+
+    <section class="card no-print">
+        <h2>Paiements</h2>
+        {% if invoice.payments is empty %}
+            <p class="muted">Aucun paiement enregistré.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Date</th><th>Moyen</th><th>Référence</th><th class="num">Montant</th></tr></thead>
+                    <tbody>
+                        {% for payment in invoice.payments %}
+                            <tr>
+                                <td class="nowrap">{{ payment.paidAt|date('d/m/Y') }}</td>
+                                <td>{{ payment.method.label }}</td>
+                                <td class="mono">{{ payment.reference ?? '—' }}</td>
+                                <td class="num nowrap">{{ payment.amount.format }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
+        {% if invoice.balance.cents > 0 %}
+            <h2>Enregistrer un paiement</h2>
+            {{ form_start(paymentForm, {attr: {class: 'payment-form'}}) }}
+                <div class="grid-2">
+                    {{ form_row(paymentForm.amountCents) }}
+                    {{ form_row(paymentForm.method) }}
+                </div>
+                <div class="grid-2">
+                    {{ form_row(paymentForm.paidAt) }}
+                    {{ form_row(paymentForm.reference) }}
+                </div>
+                <button class="btn btn--primary" type="submit">Enregistrer le paiement</button>
+            {{ form_end(paymentForm) }}
+        {% endif %}
+    </section>
+{% endblock %}

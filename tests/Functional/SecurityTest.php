@@ -11,7 +11,7 @@ final class SecurityTest extends AppWebTestCase
 {
     public function testAnonymousUserIsRedirectedToLogin(): void
     {
-        $this->client->request('GET', '/courses');
+        $this->client->request('GET', '/admin/courses');
 
         self::assertResponseRedirects('/connexion');
     }
@@ -26,7 +26,9 @@ final class SecurityTest extends AppWebTestCase
         $this->client->request('GET', '/connexion');
         $this->client->submitForm('Se connecter', ['_username' => 'admin@test.local', '_password' => 'secret123']);
 
-        self::assertResponseRedirects('/');
+        self::assertResponseRedirects('/connexion/suite');
+        $this->client->followRedirect();
+        self::assertResponseRedirects('/admin');
         $this->client->followRedirect();
         self::assertSelectorTextContains('h1', 'Tableau de bord');
     }

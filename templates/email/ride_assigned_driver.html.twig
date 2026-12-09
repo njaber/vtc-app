@@ -1,0 +1,9 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    <p>Bonjour {{ ride.driver.firstName }},</p>
+    <p>Une nouvelle course vous est affectée pour <strong>{{ ride.customer.fullName }}</strong> ({{ ride.customer.phone }}).</p>
+    {{ include('email/_ride_summary.html.twig', {show_price: false}) }}
+    {% if ride.notes %}<p><strong>Remarques :</strong><br>{{ ride.notes|nl2br }}</p>{% endif %}
+    {{ include('email/_button.html.twig', {url: url('driver_area_ride_show', {id: ride.id}), label: 'Ouvrir la course'}) }}
+{% endblock %}

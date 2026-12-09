@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{% block title %}Tableau de bord{% endblock %} · VTC Manager</title>
+        <title>{% block title %}Réservez votre chauffeur{% endblock %} · VTC Manager</title>
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%23111827%22/><text x=%2250%22 y=%2266%22 font-size=%2248%22 text-anchor=%22middle%22 fill=%22%23facc15%22 font-family=%22sans-serif%22 font-weight=%22700%22>V</text></svg>">
         {% block stylesheets %}{% endblock %}
         {% block javascripts %}
@@ -11,30 +11,6 @@
         {% endblock %}
     </head>
     <body>
-        {% if app.user %}
-            <div class="layout">
-                <aside class="sidebar">
-                    <a class="brand" href="{{ path('app_dashboard') }}"><span class="brand__logo">V</span> VTC Manager</a>
-                    {% set route = app.request.attributes.get('_route') ?? '' %}
-                    <nav class="nav">
-                        <a href="{{ path('app_dashboard') }}" class="{{ route == 'app_dashboard' ? 'is-active' }}">Tableau de bord</a>
-                        <a href="{{ path('ride_index') }}" class="{{ route starts with 'ride_' ? 'is-active' }}">Courses</a>
-                        <a href="{{ path('customer_index') }}" class="{{ route starts with 'customer_' ? 'is-active' }}">Clients</a>
-                        <a href="{{ path('driver_index') }}" class="{{ route starts with 'driver_' ? 'is-active' }}">Chauffeurs</a>
-                        <a href="{{ path('invoice_index') }}" class="{{ route starts with 'invoice_' ? 'is-active' }}">Factures</a>
-                    </nav>
-                    <div class="sidebar__footer">
-                        <span class="muted">{{ app.user.userIdentifier }}</span>
-                        <a href="{{ path('app_logout') }}" data-turbo="false">Se déconnecter</a>
-                    </div>
-                </aside>
-                <main class="content">
-                    {{ include('_flashes.html.twig') }}
-                    {% block body %}{% endblock %}
-                </main>
-            </div>
-        {% else %}
-            {% block public %}{% endblock %}
-        {% endif %}
+        {% block body %}{% endblock %}
     </body>
 </html>
