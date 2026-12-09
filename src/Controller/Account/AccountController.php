@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Account;
 
+use App\Billing\InvoicePdf;
 use App\Booking\RideBooker;
 use App\Booking\RideBooking;
 use App\Booking\RideWorkflow;
@@ -19,6 +20,7 @@ use App\Security\InvoiceVoter;
 use App\Security\RideVoter;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -37,6 +39,7 @@ final class AccountController extends AbstractController
         $customer = $this->customerOf($user);
 
         return $this->render('account/index.html.twig', [
+            'user' => $user,
             'customer' => $customer,
             'rides' => $rides->findForCustomer($customer),
             'invoices' => $invoices->findForCustomer($customer),
@@ -46,6 +49,12 @@ final class AccountController extends AbstractController
     #[Route('/reserver', name: 'account_book', methods: ['GET', 'POST'])]
     public function book(#[CurrentUser] User $user, Request $request, RideBooker $booker, ClockInterface $clock): Response
     {
+        if (!$user->isEmailVerified()) {
+            $this->addFlash('error', 'Confirmez d\'abord votre adresse e-mail pour réserver.');
+
+            return $this->redirectToRoute('account_index', status: Response::HTTP_SEE_OTHER);
+        }
+
         $booking = new RideBooking();
         $booking->customer = $this->customerOf($user);
         $inTwoHours = $clock->now()->modify('+2 hours');
@@ -90,6 +99,16 @@ final class AccountController extends AbstractController
     public function showInvoice(Invoice $invoice): Response
     {
         return $this->render('account/invoice_show.html.twig', ['invoice' => $invoice]);
+    }
+
+    #[Route('/factures/{id}/pdf', name: 'account_invoice_pdf', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
+    #[IsGranted(InvoiceVoter::VIEW, 'invoice')]
+    public function invoicePdf(Invoice $invoice, InvoicePdf $pdf): Response
+    {
+        return new Response($pdf->render($invoice), Response::HTTP_OK, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $pdf->filename($invoice)),
+        ]);
     }
 
     private function customerOf(User $user): Customer

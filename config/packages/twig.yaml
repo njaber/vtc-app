@@ -1,5 +1,7 @@
 twig:
     file_name_pattern: '*.twig'
+    globals:
+        company: '@App\Billing\Company'
 
 when@test:
     twig:

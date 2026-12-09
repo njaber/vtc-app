@@ -1,0 +1,16 @@
+.git
+.github
+.idea
+.phpunit.cache
+.env.local
+.env.*.local
+.env.docker
+CLAUDE.md
+compose*.yaml
+Dockerfile
+var
+vendor
+public/assets
+public/bundles
+assets/vendor
+tests

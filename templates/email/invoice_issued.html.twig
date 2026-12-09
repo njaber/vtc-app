@@ -9,5 +9,6 @@
         <tr><td style="padding:6px 0;color:#6b7280;">TVA {{ invoice.vatRate }} %</td><td style="padding:6px 0;text-align:right;">{{ invoice.vatAmount.format }}</td></tr>
         <tr><td style="padding:8px 0;border-top:1px solid #e5e7eb;"><strong>Total TTC</strong></td><td style="padding:8px 0;border-top:1px solid #e5e7eb;text-align:right;"><strong>{{ invoice.totalIncludingTax.format }}</strong></td></tr>
     </table>
-    {{ include('email/_button.html.twig', {url: url('account_invoice_show', {id: invoice.id}), label: 'Voir et imprimer la facture'}) }}
+    <p>La facture est jointe à cet e-mail au format PDF.</p>
+    {{ include('email/_button.html.twig', {url: url('account_invoice_show', {id: invoice.id}), label: 'Voir la facture en ligne'}) }}
 {% endblock %}

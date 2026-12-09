@@ -27,7 +27,9 @@ final class DriverAreaTest extends AppWebTestCase
         $this->client->submitForm('Terminer la course');
 
         self::assertEmailCount(1);
-        self::assertEmailHeaderSame(self::getMailerMessage(), 'subject', 'Votre facture F-'.date('Y').'-00001');
+        $invoiceEmail = self::getMailerMessage();
+        self::assertEmailHeaderSame($invoiceEmail, 'subject', 'Votre facture F-'.date('Y').'-00001');
+        self::assertEmailAttachmentCount($invoiceEmail, 1);
 
         $this->client->followRedirect();
         self::assertSelectorTextContains('.badge', 'Terminée');

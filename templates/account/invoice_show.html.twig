@@ -6,7 +6,8 @@
     <header class="page-header no-print">
         <h1>Facture {{ invoice.number }}</h1>
         <div class="actions">
-            <button class="btn btn--primary" type="button" onclick="window.print()">Imprimer / PDF</button>
+            <a class="btn btn--primary" href="{{ path('account_invoice_pdf', {id: invoice.id}) }}" data-turbo="false">Télécharger le PDF</a>
+            <button class="btn" type="button" onclick="window.print()">Imprimer</button>
             <a class="btn btn--ghost" href="{{ path('account_index') }}">Retour</a>
         </div>
     </header>

@@ -9,7 +9,10 @@ use App\Entity\Driver;
 use App\Entity\User;
 use App\Repository\CustomerRepository;
 use App\Repository\UserRepository;
+use App\Security\Event\CustomerRegistered;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final readonly class AccountProvisioner
@@ -19,17 +22,19 @@ final readonly class AccountProvisioner
         private CustomerRepository $customers,
         private UserPasswordHasherInterface $hasher,
         private EntityManagerInterface $entityManager,
+        private EventDispatcherInterface $eventDispatcher,
+        private ClockInterface $clock,
     ) {
     }
 
     public function createForDriver(Driver $driver, string $plainPassword): User
     {
-        return $this->create(User::forDriver($driver), $plainPassword);
+        return $this->create(User::forDriver($driver), $plainPassword, verified: true);
     }
 
     public function createForCustomer(Customer $customer, string $plainPassword): User
     {
-        return $this->create(User::forCustomer($customer), $plainPassword);
+        return $this->create(User::forCustomer($customer), $plainPassword, verified: true);
     }
 
     public function register(Registration $registration): User
@@ -48,16 +53,34 @@ final readonly class AccountProvisioner
         $customer->setCompany($registration->company);
         $this->entityManager->persist($customer);
 
-        return $this->create(User::forCustomer($customer), (string) $registration->plainPassword);
+        $user = $this->create(User::forCustomer($customer), (string) $registration->plainPassword, verified: false);
+        $this->eventDispatcher->dispatch(new CustomerRegistered($user));
+
+        return $user;
     }
 
-    private function create(User $user, string $plainPassword): User
+    public function changePassword(User $user, string $plainPassword): void
+    {
+        $user->setPassword($this->hasher->hashPassword($user, $plainPassword));
+        $this->entityManager->flush();
+    }
+
+    public function verifyEmail(User $user): void
+    {
+        $user->markEmailAsVerified($this->clock->now());
+        $this->entityManager->flush();
+    }
+
+    private function create(User $user, string $plainPassword, bool $verified): User
     {
         if ($this->users->emailIsTaken($user->getEmail())) {
             throw AccountAlreadyExists::forEmail($user->getEmail());
         }
 
         $user->setPassword($this->hasher->hashPassword($user, $plainPassword));
+        if ($verified) {
+            $user->markEmailAsVerified($this->clock->now());
+        }
         $this->entityManager->persist($user);
         $this->entityManager->flush();
 

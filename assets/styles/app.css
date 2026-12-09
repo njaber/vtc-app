@@ -185,6 +185,10 @@ form ul { list-style: none; padding: 0; margin: .3rem 0 0; color: var(--danger);
 .auth__card { width: 100%; max-width: 400px; }
 .auth__card--wide { max-width: 620px; }
 .auth__title { font-size: 1.4rem; margin-bottom: .25rem; }
+.auth__row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; font-size: .92rem; }
+.auth__row .checkbox { margin: 0; }
+.notice { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; background: #fefce8; border: 1px solid #fde68a; border-radius: var(--radius); padding: .9rem 1.1rem; margin-bottom: 1.25rem; }
+.notice p { margin: 0; }
 .auth__alt { text-align: center; margin: 1rem 0 0; color: var(--muted); }
 
 .badge--payment-unpaid { background: #fee2e2; color: #991b1b; }
@@ -201,6 +205,8 @@ form ul { list-style: none; padding: 0; margin: .3rem 0 0; color: var(--danger);
 .invoice__title { font-size: 1.4rem; font-weight: 700; }
 .invoice__billed { margin-bottom: 2rem; }
 .invoice__lines { margin-bottom: 1.5rem; }
+.invoice__seller { margin: .4rem 0 0; font-size: .85rem; }
+.invoice .terms { margin: 2rem 0 0; font-size: .8rem; color: var(--muted); }
 .invoice__totals { display: grid; grid-template-columns: 1fr auto; gap: .35rem 2rem; max-width: 300px; margin: 0 0 0 auto; }
 .invoice__totals dt { color: var(--muted); }
 .invoice__totals dd { margin: 0; text-align: right; }

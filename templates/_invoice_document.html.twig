@@ -2,7 +2,8 @@
 <article class="card invoice">
     <header class="invoice__header">
         <div>
-            <p class="invoice__brand"><span class="brand__logo">V</span> VTC Manager</p>
+            <p class="invoice__brand"><span class="brand__logo">V</span> {{ company.name }}</p>
+            <p class="muted invoice__seller">{{ company.address }}<br>SIRET {{ company.siret }} · TVA {{ company.vatNumber }}</p>
         </div>
         <div class="invoice__meta">
             <p class="invoice__title">Facture</p>
@@ -33,4 +34,6 @@
             <dt><strong>Reste à payer</strong></dt><dd><strong>{{ invoice.balance.format }}</strong></dd>
         {% endif %}
     </dl>
+
+    {{ include('_invoice_terms.html.twig') }}
 </article>

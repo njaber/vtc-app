@@ -1,0 +1,7 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    <p>Bonjour {{ user.customer ? user.customer.firstName : '' }},</p>
+    <p>Bienvenue ! Confirmez votre adresse e-mail pour pouvoir réserver vos courses en ligne. Ce lien est valable 48 heures.</p>
+    {{ include('email/_button.html.twig', {url: verificationUrl, label: 'Confirmer mon adresse'}) }}
+{% endblock %}

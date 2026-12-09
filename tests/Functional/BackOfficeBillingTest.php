@@ -44,6 +44,29 @@ final class BackOfficeBillingTest extends AppWebTestCase
         self::assertSame(InvoicePaymentStatus::Unpaid, $this->reload($invoice)->getPaymentStatus());
     }
 
+    public function testDownloadInvoicePdf(): void
+    {
+        $invoice = $this->completedInvoice();
+        $this->logIn();
+
+        $this->client->request('GET', '/admin/factures/'.$invoice->getId().'/pdf');
+
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'application/pdf');
+        self::assertStringContainsString('facture-'.$invoice->getNumber().'.pdf', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
+        self::assertStringStartsWith('%PDF-', (string) $this->client->getResponse()->getContent());
+    }
+
+    public function testCustomerCannotDownloadSomeoneElsesPdf(): void
+    {
+        $invoice = $this->completedInvoice();
+        $this->logIn(User::forCustomer($this->createCustomer('other@example.com')));
+
+        $this->client->request('GET', '/mon-compte/factures/'.$invoice->getId().'/pdf');
+
+        self::assertResponseStatusCodeSame(403);
+    }
+
     public function testAdminCreatesDriverAccess(): void
     {
         $driver = $this->createDriver();

@@ -9,6 +9,13 @@
         <a class="btn btn--primary" href="{{ path('account_book') }}">Réserver une course</a>
     </header>
 
+    {% if not user.emailVerified %}
+        <div class="notice">
+            <p>Confirmez votre adresse <strong>{{ user.email }}</strong> avec le lien que nous vous avons envoyé pour pouvoir réserver.</p>
+            {{ ui.post_button(path('account_resend_verification'), 'Renvoyer le lien', 'resend-verification') }}
+        </div>
+    {% endif %}
+
     <section class="card">
         <h2>Mes courses</h2>
         {{ ui.ride_table(rides, false, true, 'account_ride_show') }}

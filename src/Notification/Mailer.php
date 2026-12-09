@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Notification;
 
+use App\Billing\InvoicePdf;
 use App\Entity\Invoice;
 use App\Entity\Ride;
+use App\Entity\User;
 use App\Notification\Message\RideNotificationType;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -16,6 +18,7 @@ final readonly class Mailer
 {
     public function __construct(
         private MailerInterface $mailer,
+        private InvoicePdf $invoicePdf,
         #[Autowire(env: 'APP_MAILER_FROM')]
         private string $fromAddress,
     ) {
@@ -37,6 +40,27 @@ final readonly class Mailer
             \sprintf('Votre facture %s', $invoice->getNumber()),
             'email/invoice_issued.html.twig',
             ['invoice' => $invoice],
+            [$this->invoicePdf->filename($invoice) => $this->invoicePdf->render($invoice)],
+        );
+    }
+
+    public function sendPasswordReset(User $user, string $resetUrl): void
+    {
+        $this->send(
+            new Address($user->getEmail()),
+            'Réinitialisation de votre mot de passe',
+            'email/password_reset.html.twig',
+            ['resetUrl' => $resetUrl],
+        );
+    }
+
+    public function sendEmailVerification(User $user, string $verificationUrl): void
+    {
+        $this->send(
+            new Address($user->getEmail(), (string) $user->getCustomer()?->getFullName()),
+            'Confirmez votre adresse e-mail',
+            'email/verify_email.html.twig',
+            ['user' => $user, 'verificationUrl' => $verificationUrl],
         );
     }
 
@@ -94,17 +118,22 @@ final readonly class Mailer
     }
 
     /**
-     * @param array<string, mixed> $context
+     * @param array<string, mixed>  $context
+     * @param array<string, string> $pdfAttachments filename => PDF content
      */
-    private function send(Address $to, string $subject, string $template, array $context): void
+    private function send(Address $to, string $subject, string $template, array $context, array $pdfAttachments = []): void
     {
-        $this->mailer->send(
-            (new TemplatedEmail())
-                ->from(new Address($this->fromAddress, 'VTC Manager'))
-                ->to($to)
-                ->subject($subject)
-                ->htmlTemplate($template)
-                ->context($context),
-        );
+        $email = (new TemplatedEmail())
+            ->from(new Address($this->fromAddress, 'VTC Manager'))
+            ->to($to)
+            ->subject($subject)
+            ->htmlTemplate($template)
+            ->context($context);
+
+        foreach ($pdfAttachments as $filename => $content) {
+            $email->attach($content, $filename, 'application/pdf');
+        }
+
+        $this->mailer->send($email);
     }
 }

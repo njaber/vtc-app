@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Billing\InvalidPayment;
+use App\Billing\InvoicePdf;
 use App\Billing\PaymentData;
 use App\Billing\PaymentRecorder;
 use App\Entity\Invoice;
@@ -15,6 +16,7 @@ use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
@@ -42,6 +44,15 @@ final class InvoiceController extends AbstractController
         return $this->render('admin/invoice/show.html.twig', [
             'invoice' => $invoice,
             'paymentForm' => $this->createPaymentForm($invoice, $clock),
+        ]);
+    }
+
+    #[Route('/{id}/pdf', name: 'invoice_pdf', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
+    public function pdf(Invoice $invoice, InvoicePdf $pdf): Response
+    {
+        return new Response($pdf->render($invoice), Response::HTTP_OK, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $pdf->filename($invoice)),
         ]);
     }
 

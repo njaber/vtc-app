@@ -12,3 +12,4 @@ framework:
             - ride-action
             - delete
             - toggle
+            - resend-verification

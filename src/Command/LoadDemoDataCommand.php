@@ -59,6 +59,7 @@ final readonly class LoadDemoDataCommand
 
         $admin = new User(self::ADMIN_EMAIL);
         $admin->setPassword($this->hasher->hashPassword($admin, self::ADMIN_PASSWORD));
+        $admin->markEmailAsVerified(new \DateTimeImmutable());
         $this->entityManager->persist($admin);
 
         $customers = array_map($this->customer(...), [

@@ -31,9 +31,9 @@ final class RegistrationController extends AbstractController
             try {
                 $user = $provisioner->register($registration);
                 $security->login($user, 'form_login', 'main');
-                $this->addFlash('success', 'Bienvenue ! Votre compte est créé, vous pouvez réserver votre première course.');
+                $this->addFlash('success', \sprintf('Bienvenue ! Confirmez votre adresse avec le lien envoyé à %s pour pouvoir réserver.', $user->getEmail()));
 
-                return $this->redirectToRoute('account_book', status: Response::HTTP_SEE_OTHER);
+                return $this->redirectToRoute('account_index', status: Response::HTTP_SEE_OTHER);
             } catch (AccountAlreadyExists $e) {
                 $form->get('email')->addError(new FormError($e->getMessage()));
             }

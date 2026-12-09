@@ -9,9 +9,12 @@ use App\Booking\Event\RideAssigned;
 use App\Booking\Event\RideBooked;
 use App\Booking\Event\RideCancelled;
 use App\Entity\Ride;
+use App\Notification\Message\AccountEmailType;
 use App\Notification\Message\RideNotificationType;
+use App\Notification\Message\SendAccountEmail;
 use App\Notification\Message\SendInvoice;
 use App\Notification\Message\SendRideNotification;
+use App\Security\Event\CustomerRegistered;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -44,6 +47,12 @@ final readonly class QueueNotifications
     public function onInvoiceIssued(InvoiceIssued $event): void
     {
         $this->bus->dispatch(new SendInvoice((int) $event->invoice->getId()));
+    }
+
+    #[AsEventListener]
+    public function onCustomerRegistered(CustomerRegistered $event): void
+    {
+        $this->bus->dispatch(new SendAccountEmail((int) $event->user->getId(), AccountEmailType::EmailVerification));
     }
 
     private function queue(Ride $ride, RideNotificationType $type): void

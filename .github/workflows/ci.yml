@@ -1,0 +1,65 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    tests:
+        name: Tests (PHP 8.4, PostgreSQL 16)
+        runs-on: ubuntu-latest
+
+        services:
+            database:
+                image: postgres:16-alpine
+                env:
+                    POSTGRES_DB: app
+                    POSTGRES_USER: app
+                    POSTGRES_PASSWORD: '!ChangeMe!'
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -d app -U app"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.4'
+                  extensions: intl, pdo_pgsql
+                  coverage: none
+                  tools: composer:v2
+
+            - name: Composer cache
+              uses: actions/cache@v4
+              with:
+                  path: ~/.composer/cache/files
+                  key: composer-${{ hashFiles('composer.lock') }}
+                  restore-keys: composer-
+
+            - run: composer validate --no-check-publish
+            - run: composer install --no-interaction --no-progress --prefer-dist
+
+            - name: Lint
+              run: |
+                  bin/console lint:container
+                  bin/console lint:yaml config --parse-tags
+                  bin/console lint:twig templates
+
+            - name: Database
+              run: |
+                  bin/console doctrine:database:create --env=test
+                  bin/console doctrine:migrations:migrate --env=test --no-interaction
+                  bin/console doctrine:schema:validate --env=test
+
+            - name: PHPUnit
+              run: bin/phpunit

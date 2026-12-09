@@ -7,6 +7,7 @@ namespace App\Command;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
@@ -21,6 +22,7 @@ final readonly class CreateUserCommand
         private UserRepository $users,
         private UserPasswordHasherInterface $hasher,
         private EntityManagerInterface $entityManager,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -44,6 +46,7 @@ final readonly class CreateUserCommand
 
         $user = new User($email);
         $user->setPassword($this->hasher->hashPassword($user, $password));
+        $user->markEmailAsVerified($this->clock->now());
         $this->entityManager->persist($user);
         $this->entityManager->flush();
 

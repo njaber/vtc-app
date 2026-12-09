@@ -30,6 +30,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private string $password = '';
 
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $emailVerifiedAt = null;
+
     #[ORM\OneToOne]
     #[ORM\JoinColumn(unique: true, onDelete: 'CASCADE')]
     private ?Driver $driver = null;
@@ -91,6 +94,21 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setPassword(string $hashedPassword): void
     {
         $this->password = $hashedPassword;
+    }
+
+    public function isEmailVerified(): bool
+    {
+        return null !== $this->emailVerifiedAt;
+    }
+
+    public function getEmailVerifiedAt(): ?\DateTimeImmutable
+    {
+        return $this->emailVerifiedAt;
+    }
+
+    public function markEmailAsVerified(\DateTimeImmutable $at): void
+    {
+        $this->emailVerifiedAt ??= $at;
     }
 
     public function getDriver(): ?Driver
