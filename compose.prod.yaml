@@ -26,6 +26,12 @@ services:
             MESSENGER_TRANSPORT_DSN: doctrine://default?auto_setup=0
             MAILER_DSN: ${MAILER_DSN:?}
             APP_MAILER_FROM: ${APP_MAILER_FROM:?}
+            STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+            STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+            MERCURE_URL: http://mercure/.well-known/mercure
+            MERCURE_PUBLIC_URL: ${DEFAULT_URI}/.well-known/mercure
+            MERCURE_JWT_SECRET: ${MERCURE_JWT_SECRET:?}
+            MERCURE_JWT_ISSUER: ${DEFAULT_URI}
         depends_on:
             database:
                 condition: service_healthy
@@ -40,6 +46,32 @@ services:
                 condition: service_healthy
         restart: unless-stopped
 
+    scheduler:
+        image: vtc-app-php
+        command: ["php", "bin/console", "messenger:consume", "scheduler_default", "--time-limit=3600", "--memory-limit=128M"]
+        environment: *app-env
+        depends_on:
+            database:
+                condition: service_healthy
+        restart: unless-stopped
+
+    mercure:
+        image: dunglas/mercure
+        environment:
+            SERVER_NAME: ':80'
+            MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_JWT_SECRET:?}
+            MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET:?}
+            MERCURE_TRUSTED_ISSUERS: ${DEFAULT_URI}
+            MERCURE_EXTRA_DIRECTIVES: ''
+            GLOBAL_OPTIONS: |
+                servers {
+                    trusted_proxies static private_ranges
+                }
+        volumes:
+            - mercure_data:/data
+            - mercure_config:/config
+        restart: unless-stopped
+
     nginx:
         image: vtc-app-nginx
         build:
@@ -49,7 +81,10 @@ services:
             - "${HTTP_PORT:-80}:80"
         depends_on:
             - php
+            - mercure
         restart: unless-stopped
 
 volumes:
     database_data:
+    mercure_data:
+    mercure_config:

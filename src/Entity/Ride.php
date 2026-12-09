@@ -67,6 +67,9 @@ class Ride
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $cancelledAt = null;
 
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $reminderSentAt = null;
+
     #[ORM\OneToOne(mappedBy: 'ride')]
     private ?Invoice $invoice = null;
 
@@ -219,6 +222,23 @@ class Ride
     public function getCancelledAt(): ?\DateTimeImmutable
     {
         return $this->cancelledAt;
+    }
+
+    public function needsReminder(\DateTimeImmutable $now): bool
+    {
+        return null === $this->reminderSentAt
+            && \in_array($this->status, [RideStatus::Booked, RideStatus::Assigned], true)
+            && $this->pickupAt > $now;
+    }
+
+    public function markReminderSent(\DateTimeImmutable $at): void
+    {
+        $this->reminderSentAt ??= $at;
+    }
+
+    public function getReminderSentAt(): ?\DateTimeImmutable
+    {
+        return $this->reminderSentAt;
     }
 
     public function getInvoice(): ?Invoice

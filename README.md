@@ -18,10 +18,14 @@ Symfony 7.4 LTS · PHP 8.4 · Doctrine ORM 3 · PostgreSQL 16 · Twig · Turbo/S
 - **Statistiques** : facturé et encaissé par mois sur 12 mois, répartition des courses par statut (Chart.js via Symfony UX), chiffre d'affaires et panier moyen par chauffeur.
 - **Distance automatique** : autocomplétion des adresses et calcul de l'itinéraire routier (Géoplateforme de l'IGN, sans clé), détection des aéroports, mise en cache 30 jours. La distance reste modifiable à la main.
 - **Paiements** : encaissements partiels ou complets (carte, espèces, virement), refus des trop-perçus, factures à régler, encaissé du mois et reste à encaisser.
+- **Paiement en ligne** : le client règle sa facture par carte via Stripe Checkout ; le paiement est enregistré par le webhook signé (`/webhooks/stripe`), une seule fois même si Stripe renvoie la notification. Désactivé tant que `STRIPE_SECRET_KEY` est vide.
+- **Exports comptables** : factures, encaissements et journal des ventes (411 / 706 / 44571, écritures équilibrées) en CSV pour une période, lisibles par Excel (séparateur `;`, BOM UTF-8, virgule décimale), générés en flux.
+- **Tâches planifiées** (Symfony Scheduler) : rappel au client la veille de sa course, relance des factures impayées tous les 15 jours (3 au plus, PDF joint), purge des jetons d'API expirés.
+- **Temps réel** (Mercure + Turbo) : le tableau de bord, le planning, les listes et les pages de course se rafraîchissent d'eux-mêmes quand une course change d'état. Chaque profil ne reçoit que ses propres mises à jour (abonnements privés).
 - **Réservation en ligne** : création de compte client, réservation avec estimation du prix, suivi des courses et des factures, annulation gratuite jusqu'à une heure avant la prise en charge.
 - **Espace chauffeur** : le chauffeur voit ses courses, démarre et termine les siennes uniquement (voters).
 - **Comptes** : confirmation de l'adresse e-mail avant la première réservation, mot de passe oublié. Liens signés (HMAC) à durée limitée et à usage unique, sans table de jetons.
-- **E-mails** : confirmation de réservation, chauffeur affecté (client et chauffeur), annulation, facture. Envoi asynchrone via Messenger.
+- **E-mails** : confirmation de réservation, chauffeur affecté (client et chauffeur), annulation, facture, rappel de course, relance de facture. Envoi asynchrone via Messenger.
 - **API REST** (`/api/v1`) : jetons d'accès créés depuis « Mon compte » (stockés hachés, révocables, avec expiration), réservation, liste paginée, détail, annulation. Erreurs au format `application/problem+json`, documentation OpenAPI interactive sur `/api/doc`.
 - **Sécurité** : trois profils (`ROLE_ADMIN` sur `/admin`, `ROLE_DRIVER` sur `/chauffeur`, `ROLE_CUSTOMER` sur `/mon-compte`), droits par course et par facture, protection CSRF sur toutes les actions, limitation des tentatives de connexion et des demandes de réinitialisation.
 
@@ -29,12 +33,17 @@ Symfony 7.4 LTS · PHP 8.4 · Doctrine ORM 3 · PostgreSQL 16 · Twig · Turbo/S
 
 ```bash
 composer install
-docker compose up -d database mailer
+docker compose up -d database mailer mercure
 bin/console doctrine:migrations:migrate -n
 bin/console app:demo:load
 symfony server:start -d
-bin/console messenger:consume async   # envoie les e-mails en file d'attente
+bin/console messenger:consume async             # envoie les e-mails en file d'attente
+bin/console messenger:consume scheduler_default # exécute les tâches planifiées (voir bin/console debug:scheduler)
 ```
+
+Le hub Mercure de développement écoute sur http://127.0.0.1:3000.
+
+Pour essayer le paiement en ligne, renseigner des clés de test Stripe dans `.env.local` (`STRIPE_SECRET_KEY=sk_test_…`) puis relayer les notifications avec la CLI Stripe : `stripe listen --forward-to 127.0.0.1:8000/webhooks/stripe` (elle affiche le `STRIPE_WEBHOOK_SECRET` à utiliser). Carte de test : 4242 4242 4242 4242.
 
 | Profil | E-mail | Mot de passe |
 | --- | --- | --- |
@@ -61,7 +70,7 @@ vendor/bin/php-cs-fixer fix --dry-run --diff     # style (@Symfony, @Symfony:ris
 vendor/bin/phpstan analyse                         # niveau max, extensions Symfony, Doctrine et PHPUnit
 ```
 
-La CI GitHub Actions rejoue ces étapes (plus `composer validate`, les lints du conteneur, du YAML et de Twig, et `doctrine:schema:validate`) sur PostgreSQL 16 à chaque push sur `main` et à chaque pull request. Les tests n'appellent aucun service externe : la cartographie est remplacée par un faux en test fonctionnel, et par `MockHttpClient` en test unitaire.
+La CI GitHub Actions rejoue ces étapes (plus `composer validate`, les lints du conteneur, du YAML et de Twig, et `doctrine:schema:validate`) sur PostgreSQL 16 à chaque push sur `main` et à chaque pull request. Les tests n'appellent aucun service externe : la cartographie est remplacée par un faux en test fonctionnel, et par `MockHttpClient` en test unitaire ; le hub Mercure publie dans un `MockHttpClient` et les webhooks Stripe sont signés avec un secret de test.
 
 ## API
 
@@ -77,7 +86,7 @@ Sans `distanceKm`, la distance est calculée à partir des adresses ; sans `toAi
 
 ## Déploiement avec Docker
 
-Image multi-étapes : PHP 8.4-FPM (Alpine, OPcache avec préchargement, assets compilés) et nginx qui sert `public/`. `compose.prod.yaml` lance PostgreSQL, PHP-FPM, nginx et le worker Messenger.
+Image multi-étapes : PHP 8.4-FPM (Alpine, OPcache avec préchargement, assets compilés) et nginx qui sert `public/`. `compose.prod.yaml` lance PostgreSQL, PHP-FPM, nginx, le hub Mercure (servi par nginx sur `/.well-known/mercure`, même domaine que l'application), le worker Messenger et le Scheduler.
 
 ```bash
 cp .env.docker.dist .env.docker            # renseigner APP_SECRET, POSTGRES_PASSWORD, MAILER_DSN…
@@ -88,6 +97,8 @@ docker compose -f compose.prod.yaml --env-file .env.docker exec php bin/console 
 
 Les mentions légales des factures se règlent avec les variables `APP_COMPANY_*`.
 
+Le site doit être servi en HTTPS (TLS terminé devant nginx, qui transmet `X-Forwarded-Proto` au hub) : le cookie d'abonnement Mercure porte le préfixe `__Secure-`, et le hub vérifie que l'audience du jeton correspond à son URL publique. Pour le paiement en ligne, déclarer le webhook `https://<domaine>/webhooks/stripe` (événement `checkout.session.completed`) dans le tableau de bord Stripe.
+
 ## Architecture
 
 ```
@@ -95,12 +106,15 @@ src/
 ├── Shared/      Money : montant en centimes, immuable
 ├── Pricing/     Strategy (PricingPolicy taggées + PricingResolver) et décorateur de journalisation
 ├── Entity/        Customer, Driver, Ride (+ RideStatus), Invoice, Payment, User
-├── Booking/       RideBooker, RideWorkflow, événements RideBooked/Assigned/Cancelled/Completed
+├── Booking/       RideBooker, RideWorkflow, RideReminders, événements RideBooked/Assigned/Started/Cancelled/Completed
 ├── Planning/      WeekPlanning : grille hebdomadaire calculée sans base de données
 ├── Reporting/     Statistiques mensuelles et par chauffeur
 ├── Geo/           AddressSearch et RoutePlanner, implémentés par Geoplateforme (HttpClient + cache)
 ├── Api/           DTO de requête et vues JSON (les entités ne sont jamais sérialisées)
-├── Billing/       InvoiceIssuer, numérotation, PaymentRecorder, InvoicePdf (Dompdf), événement InvoiceIssued
+├── Billing/       InvoiceIssuer, numérotation, PaymentRecorder, InvoicePdf (Dompdf), InvoiceReminders, OnlinePayment/ (Stripe)
+├── Accounting/    Period et exports CSV (factures, encaissements, journal des ventes)
+├── Scheduling/    MainSchedule (Symfony Scheduler) et ses messages
+├── Realtime/      RideTopics et RideUpdatePublisher (Mercure, Turbo Streams)
 ├── Notification/  événements → messages Messenger → e-mails (Mailer + Twig)
 ├── Security/      AccountProvisioner, inscription, liens signés, voters RideVoter / InvoiceVoter
 ├── Form/          Formulaires ; réservation, inscription et paiement passent par des DTO
@@ -117,3 +131,6 @@ src/
 - **L'API n'expose pas les entités.** Les entrées passent par `BookRideRequest` (un client ne peut pas choisir un autre client que lui-même), les sorties par des vues en lecture seule ; les règles restent celles du site (voters, `RideBooker`, `RideWorkflow`).
 - **Les services externes sont derrière des interfaces.** `Geo\RoutePlanner` et `Geo\AddressSearch` isolent la Géoplateforme : changer de fournisseur ne touche que `Geoplateforme`.
 - **Les liens de compte n'ont pas besoin de table.** La signature porte sur le hash du mot de passe (réinitialisation) ou sur la date de vérification : dès que la valeur change, le lien devient invalide.
+- **Les effets d'une course sont des écouteurs.** Facture, e-mails et rafraîchissement temps réel réagissent aux mêmes événements de `Booking/` ; ajouter un effet n'oblige pas à modifier le workflow.
+- **Un paiement en ligne passe par les mêmes règles qu'un paiement saisi.** Le webhook vérifie la signature, puis confie le montant à `PaymentRecorder` et `Invoice::recordPayment()` ; la référence Stripe rend l'enregistrement idempotent.
+- **Les tâches planifiées sont des messages.** `MainSchedule` envoie un message toutes les 15 minutes ou chaque jour ; un verrou et un état en cache évitent les doubles exécutions et ne rattrapent que la dernière échéance manquée.

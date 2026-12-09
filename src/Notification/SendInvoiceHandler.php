@@ -21,7 +21,13 @@ final readonly class SendInvoiceHandler
     {
         $invoice = $this->invoices->find($message->invoiceId);
 
-        if (null !== $invoice) {
+        if (null === $invoice) {
+            return;
+        }
+
+        if ($message->reminder) {
+            $this->mailer->sendInvoiceReminder($invoice);
+        } else {
             $this->mailer->sendInvoice($invoice);
         }
     }

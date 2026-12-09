@@ -15,6 +15,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: InvoiceRepository::class)]
 class Invoice
 {
+    public const int MAX_REMINDERS = 3;
+    public const string REMINDER_INTERVAL = '+15 days';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -50,6 +53,12 @@ class Invoice
 
     #[ORM\Column(options: ['default' => 0])]
     private int $paidCents = 0;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $reminderCount = 0;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $lastReminderAt = null;
 
     /** @var Collection<int, Payment> */
     #[ORM\OneToMany(targetEntity: Payment::class, mappedBy: 'invoice', cascade: ['persist'])]
@@ -159,7 +168,7 @@ class Invoice
 
     public function getTotalExcludingTax(): Money
     {
-        return Money::fromCents((int) round($this->totalCents * 100 / (100 + $this->vatRate)));
+        return Money::fromCents($this->totalCents)->excludingVat($this->vatRate);
     }
 
     public function getVatAmount(): Money
@@ -175,6 +184,37 @@ class Invoice
     public function getBalance(): Money
     {
         return $this->getTotalIncludingTax()->subtract($this->getAmountPaid());
+    }
+
+    public function isDueForReminder(\DateTimeImmutable $now): bool
+    {
+        if ($this->paidCents >= $this->totalCents || $this->reminderCount >= self::MAX_REMINDERS) {
+            return false;
+        }
+
+        $last = $this->lastReminderAt ?? $this->issuedAt;
+
+        return $last->modify(self::REMINDER_INTERVAL) <= $now;
+    }
+
+    public function recordReminder(\DateTimeImmutable $at): void
+    {
+        if (!$this->isDueForReminder($at)) {
+            throw new \LogicException(\sprintf('La facture %s n\'a pas à être relancée.', $this->number));
+        }
+
+        ++$this->reminderCount;
+        $this->lastReminderAt = $at;
+    }
+
+    public function getReminderCount(): int
+    {
+        return $this->reminderCount;
+    }
+
+    public function getLastReminderAt(): ?\DateTimeImmutable
+    {
+        return $this->lastReminderAt;
     }
 
     public function getPaymentStatus(): InvoicePaymentStatus

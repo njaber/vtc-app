@@ -13,6 +13,7 @@
                 <a href="{{ path('driver_index') }}" class="{{ route starts with 'driver_' ? 'is-active' }}">Chauffeurs</a>
                 <a href="{{ path('invoice_index') }}" class="{{ route starts with 'invoice_' ? 'is-active' }}">Factures</a>
                 <a href="{{ path('statistics_index') }}" class="{{ route == 'statistics_index' ? 'is-active' }}">Statistiques</a>
+                <a href="{{ path('export_index') }}" class="{{ route starts with 'export_' ? 'is-active' }}">Exports</a>
             </nav>
             <div class="sidebar__footer">
                 <span class="muted">{{ app.user.userIdentifier }}</span>

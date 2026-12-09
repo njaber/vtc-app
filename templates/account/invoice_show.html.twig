@@ -6,11 +6,23 @@
     <header class="page-header no-print">
         <h1>Facture {{ invoice.number }}</h1>
         <div class="actions">
-            <a class="btn btn--primary" href="{{ path('account_invoice_pdf', {id: invoice.id}) }}" data-turbo="false">Télécharger le PDF</a>
+            {% if canPayOnline %}
+                <form method="post" action="{{ path('account_invoice_pay', {id: invoice.id}) }}" class="inline-form" data-turbo="false">
+                    <input type="hidden" name="_token" value="{{ csrf_token('invoice-pay') }}" data-controller="csrf-protection">
+                    <button class="btn btn--primary" type="submit">Payer {{ invoice.balance.format }} en ligne</button>
+                </form>
+            {% endif %}
+            <a class="btn {{ canPayOnline ? '' : 'btn--primary' }}" href="{{ path('account_invoice_pdf', {id: invoice.id}) }}" data-turbo="false">Télécharger le PDF</a>
             <button class="btn" type="button" onclick="window.print()">Imprimer</button>
             <a class="btn btn--ghost" href="{{ path('account_index') }}">Retour</a>
         </div>
     </header>
+
+    {% if paymentReturn == 'ok' %}
+        <div class="notice no-print"><p>Merci ! Votre paiement a été accepté par Stripe. La facture sera marquée comme réglée dès réception de la confirmation, en général en quelques secondes.</p></div>
+    {% elseif paymentReturn == 'annule' %}
+        <div class="notice no-print"><p>Paiement annulé : rien n'a été débité.</p></div>
+    {% endif %}
 
     {{ include('_invoice_document.html.twig') }}
 {% endblock %}

@@ -8,6 +8,7 @@ final readonly class SendInvoice implements AsyncMessage
 {
     public function __construct(
         public int $invoiceId,
+        public bool $reminder = false,
     ) {
     }
 }

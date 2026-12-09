@@ -39,6 +39,11 @@ final readonly class Money
         return new self($this->cents - $other->cents);
     }
 
+    public function excludingVat(int $ratePercent): self
+    {
+        return new self((int) round($this->cents * 100 / (100 + $ratePercent)));
+    }
+
     public function equals(self $other): bool
     {
         return $this->cents === $other->cents;

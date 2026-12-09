@@ -49,3 +49,5 @@
         {{ ui.ride_table(upcoming) }}
     </section>
 {% endblock %}
+
+{% block realtime %}{{ turbo_stream_from(constant('App\\Realtime\\RideTopics::ALL'), private: true) }}{% endblock %}

@@ -30,6 +30,7 @@ final readonly class Mailer
             RideNotificationType::Booked => $this->sendBookingConfirmation($ride),
             RideNotificationType::Assigned => $this->sendAssignment($ride),
             RideNotificationType::Cancelled => $this->sendCancellation($ride),
+            RideNotificationType::Reminder => $this->sendReminder($ride),
         };
     }
 
@@ -39,6 +40,17 @@ final readonly class Mailer
             new Address($invoice->getBilledEmail(), $invoice->getBilledName()),
             \sprintf('Votre facture %s', $invoice->getNumber()),
             'email/invoice_issued.html.twig',
+            ['invoice' => $invoice],
+            [$this->invoicePdf->filename($invoice) => $this->invoicePdf->render($invoice)],
+        );
+    }
+
+    public function sendInvoiceReminder(Invoice $invoice): void
+    {
+        $this->send(
+            new Address($invoice->getBilledEmail(), $invoice->getBilledName()),
+            \sprintf('Rappel : facture %s en attente de règlement', $invoice->getNumber()),
+            'email/invoice_reminder.html.twig',
             ['invoice' => $invoice],
             [$this->invoicePdf->filename($invoice) => $this->invoicePdf->render($invoice)],
         );
@@ -61,6 +73,17 @@ final readonly class Mailer
             'Confirmez votre adresse e-mail',
             'email/verify_email.html.twig',
             ['user' => $user, 'verificationUrl' => $verificationUrl],
+        );
+    }
+
+    private function sendReminder(Ride $ride): void
+    {
+        $customer = $ride->getCustomer();
+        $this->send(
+            new Address((string) $customer->getEmail(), $customer->getFullName()),
+            \sprintf('Rappel : votre course du %s à %s', $ride->getPickupAt()->format('d/m'), $ride->getPickupAt()->format('H:i')),
+            'email/ride_reminder.html.twig',
+            ['ride' => $ride],
         );
     }
 

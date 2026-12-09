@@ -83,3 +83,5 @@
         {{ form_end(apiTokenForm) }}
     </section>
 {% endblock %}
+
+{% block realtime %}{{ turbo_stream_from('customers/' ~ customer.id ~ '/rides', private: true) }}{% endblock %}

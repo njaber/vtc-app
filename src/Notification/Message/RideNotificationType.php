@@ -9,4 +9,5 @@ enum RideNotificationType: string
     case Booked = 'booked';
     case Assigned = 'assigned';
     case Cancelled = 'cancelled';
+    case Reminder = 'reminder';
 }

@@ -7,6 +7,7 @@ namespace App\Booking;
 use App\Booking\Event\RideAssigned;
 use App\Booking\Event\RideCancelled;
 use App\Booking\Event\RideCompleted;
+use App\Booking\Event\RideStarted;
 use App\Entity\Driver;
 use App\Entity\Ride;
 use App\Repository\RideRepository;
@@ -41,6 +42,7 @@ final readonly class RideWorkflow
     {
         $ride->start($this->clock->now());
         $this->entityManager->flush();
+        $this->eventDispatcher->dispatch(new RideStarted($ride));
     }
 
     public function complete(Ride $ride): void
