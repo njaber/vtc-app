@@ -1,14 +1,25 @@
-<div class="card card--narrow" data-controller="price-estimate" data-price-estimate-url-value="{{ path('api_price_estimate') }}">
+{% set address_attr = {
+    autocomplete: 'off',
+    'data-action': 'input->itinerary#suggest change->itinerary#compute',
+} %}
+<div class="card card--narrow"
+     data-controller="price-estimate itinerary"
+     data-price-estimate-url-value="{{ path('api_price_estimate') }}"
+     data-itinerary-addresses-url-value="{{ path('api_address_search') }}"
+     data-itinerary-itinerary-url-value="{{ path('api_itinerary') }}">
     {{ form_start(form) }}
         {% if form.customer is defined %}{{ form_row(form.customer) }}{% endif %}
-        {{ form_row(form.pickupAddress) }}
-        {{ form_row(form.dropoffAddress) }}
+        {{ form_row(form.pickupAddress, {attr: address_attr|merge({list: 'pickup-suggestions', 'data-itinerary-target': 'pickup'})}) }}
+        {{ form_row(form.dropoffAddress, {attr: address_attr|merge({list: 'dropoff-suggestions', 'data-itinerary-target': 'dropoff'})}) }}
+        <datalist id="pickup-suggestions"></datalist>
+        <datalist id="dropoff-suggestions"></datalist>
+        <p class="itinerary muted" data-itinerary-target="status" aria-live="polite"></p>
         <div class="grid-3">
             {{ form_row(form.pickupAt) }}
-            {{ form_row(form.distanceKm, {attr: {'data-price-estimate-target': 'distance', 'data-action': 'input->price-estimate#update'}}) }}
+            {{ form_row(form.distanceKm, {attr: {'data-price-estimate-target': 'distance', 'data-itinerary-target': 'distance', 'data-action': 'input->price-estimate#update'}}) }}
             {{ form_row(form.passengers) }}
         </div>
-        {{ form_row(form.toAirport, {attr: {'data-price-estimate-target': 'airport', 'data-action': 'change->price-estimate#update'}}) }}
+        {{ form_row(form.toAirport, {attr: {'data-price-estimate-target': 'airport', 'data-itinerary-target': 'airport', 'data-action': 'change->price-estimate#update'}}) }}
         {{ form_row(form.notes) }}
 
         <p class="estimate">Prix estimé : <strong data-price-estimate-target="output">—</strong></p>

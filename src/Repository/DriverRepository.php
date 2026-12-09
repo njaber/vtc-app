@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Driver;
+use App\Entity\Ride;
+use App\Entity\RideStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -36,5 +38,31 @@ class DriverRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('d')
             ->andWhere('d.active = true')
             ->orderBy('d.lastName');
+    }
+
+    /**
+     * @return list<array{driver: Driver, rides: int, revenueCents: int}>
+     */
+    public function performanceBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $rows = $this->createQueryBuilder('d')
+            ->select('d AS driver', 'COUNT(r.id) AS rides', 'SUM(r.priceCents) AS revenueCents')
+            ->join(Ride::class, 'r', 'WITH', 'r.driver = d')
+            ->andWhere('r.status = :completed')
+            ->andWhere('r.completedAt >= :from')
+            ->andWhere('r.completedAt < :to')
+            ->setParameter('completed', RideStatus::Completed)
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->groupBy('d.id')
+            ->orderBy('revenueCents', 'DESC')
+            ->getQuery()
+            ->getResult();
+
+        return array_map(static fn (array $row) => [
+            'driver' => $row['driver'],
+            'rides' => (int) $row['rides'],
+            'revenueCents' => (int) $row['revenueCents'],
+        ], $rows);
     }
 }

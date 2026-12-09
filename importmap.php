@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * Returns the importmap for this application.
  *
@@ -24,5 +26,11 @@ return [
     ],
     '@hotwired/turbo' => [
         'version' => '8.0.23',
+    ],
+    'chart.js' => [
+        'version' => '4.6.3',
+    ],
+    '@kurkle/color' => [
+        'version' => '0.6.6',
     ],
 ];

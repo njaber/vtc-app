@@ -64,12 +64,33 @@ class InvoiceRepository extends ServiceEntityRepository
 
     public function lastNumberForYear(int $year): ?string
     {
-        return $this->createQueryBuilder('i')
+        $number = $this->createQueryBuilder('i')
             ->select('MAX(i.number)')
             ->andWhere('i.number LIKE :prefix')
             ->setParameter('prefix', \sprintf('F-%d-%%', $year))
             ->getQuery()
             ->getSingleScalarResult();
+
+        return \is_string($number) ? $number : null;
+    }
+
+    /**
+     * @return array<string, int> invoiced cents by month (Y-m)
+     */
+    public function monthlyRevenueCents(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $rows = $this->getEntityManager()->getConnection()->fetchAllKeyValue(
+            "SELECT to_char(date_trunc('month', issued_at), 'YYYY-MM'), SUM(total_cents)
+             FROM invoice WHERE issued_at >= :from AND issued_at < :to GROUP BY 1",
+            ['from' => $from->format('Y-m-d H:i:s'), 'to' => $to->format('Y-m-d H:i:s')],
+        );
+
+        $cents = [];
+        foreach ($rows as $month => $total) {
+            $cents[(string) $month] = is_numeric($total) ? (int) $total : 0;
+        }
+
+        return $cents;
     }
 
     public function revenueCentsBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): int

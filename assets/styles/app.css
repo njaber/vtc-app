@@ -120,6 +120,25 @@ tr.is-muted td { color: var(--muted); }
 .muted { color: var(--muted); }
 .empty { color: var(--muted); margin: 0; padding: 1rem 0; text-align: center; }
 
+.planning__range { font-size: 1rem; font-weight: 400; margin-left: .5rem; }
+.planning { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 980px; }
+.planning th, .planning td { border: 1px solid var(--border); padding: .4rem; vertical-align: top; text-align: left; }
+.planning thead th { font-size: .8rem; color: var(--muted); font-weight: 600; background: #f9fafb; }
+.planning .planning__driver { width: 150px; font-size: .9rem; }
+.planning__driver a { text-decoration: none; font-weight: 600; }
+.planning__unassigned { background: #fffbeb; }
+.planning .is-today { background: #fefce8; }
+.slot { display: block; margin-bottom: .3rem; padding: .3rem .4rem; border-radius: 6px; border-left: 3px solid; font-size: .78rem; line-height: 1.3; text-decoration: none; color: inherit; background: #fff; }
+.slot span { display: block; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot:hover { filter: brightness(.96); }
+.slot--booked { border-color: #f59e0b; background: #fef3c7; }
+.slot--assigned { border-color: #3b82f6; background: #dbeafe; }
+.slot--in_progress { border-color: #8b5cf6; background: #ede9fe; }
+.slot--completed { border-color: #22c55e; background: #dcfce7; }
+.grid-stats { display: grid; grid-template-columns: 2fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem; }
+.grid-stats .card { margin-bottom: 0; }
+.chart { position: relative; height: 300px; }
+@media (max-width: 900px) { .grid-stats { grid-template-columns: 1fr; } }
 .badge { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
 .badge--booked { background: #fef3c7; color: #92400e; }
 .badge--assigned { background: #dbeafe; color: #1e40af; }
@@ -189,6 +208,10 @@ form ul { list-style: none; padding: 0; margin: .3rem 0 0; color: var(--danger);
 .auth__row .checkbox { margin: 0; }
 .notice { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; background: #fefce8; border: 1px solid #fde68a; border-radius: var(--radius); padding: .9rem 1.1rem; margin-bottom: 1.25rem; }
 .notice p { margin: 0; }
+.notice--token { flex-direction: column; align-items: stretch; }
+.token { display: block; padding: .6rem .8rem; background: #111827; color: #facc15; border-radius: 6px; font-size: .9rem; word-break: break-all; user-select: all; }
+.token-form { display: flex; gap: .75rem; align-items: flex-end; flex-wrap: wrap; margin-top: 1rem; }
+.token-form > div { margin-bottom: 0; min-width: 200px; }
 .auth__alt { text-align: center; margin: 1rem 0 0; color: var(--muted); }
 
 .badge--payment-unpaid { background: #fee2e2; color: #991b1b; }
@@ -232,3 +255,6 @@ form ul { list-style: none; padding: 0; margin: .3rem 0 0; color: var(--danger);
     .content { padding: 0; }
     .invoice { border: 0; box-shadow: none; padding: 0; max-width: none; }
 }
+
+.itinerary { min-height: 1.3em; margin: -.4rem 0 .9rem; font-size: .88rem; }
+.itinerary--error { color: var(--danger); }

@@ -13,3 +13,4 @@ framework:
             - delete
             - toggle
             - resend-verification
+            - api-token-revoke

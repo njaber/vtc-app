@@ -16,6 +16,9 @@ use App\Entity\Ride;
 use App\Entity\User;
 use App\Security\AccountProvisioner;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Clock;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
@@ -82,28 +85,8 @@ final readonly class LoadDemoDataCommand
         $this->provisioner->createForDriver($drivers[1], self::DRIVER_PASSWORD);
         $this->provisioner->createForCustomer($customers[0], self::CUSTOMER_PASSWORD);
 
-        $history = [
-            [0, 'Aéroport Paris-Charles de Gaulle', '12 rue de Rivoli, Paris', '-20 days 18:30', 33.5, true, 0, PaymentMethod::Card, null],
-            [1, 'La Défense, Puteaux', 'Gare du Nord, Paris', '-12 days 08:15', 11.2, false, 1, PaymentMethod::Transfer, null],
-            [3, 'Gare de Meaux', 'Aéroport Paris-Orly', '-6 days 05:45', 68.0, true, 0, PaymentMethod::Cash, 3000],
-            [2, '3 place de la Bastille, Paris', 'Vincennes', '-3 days 21:00', 7.4, false, 1, null, null],
-        ];
-
-        foreach ($history as [$c, $from, $to, $when, $km, $airport, $d, $method, $partialCents]) {
-            $ride = $this->book($customers[$c], $from, $to, $when, $km, $airport, 1);
-            $this->workflow->assign($ride, $drivers[$d]);
-            $this->workflow->start($ride);
-            $this->workflow->complete($ride);
-            $this->entityManager->refresh($ride);
-
-            if (null !== $method && null !== $ride->getInvoice()) {
-                $payment = new PaymentData();
-                $payment->amountCents = $partialCents ?? $ride->getInvoice()->getBalance()->cents;
-                $payment->method = $method;
-                $payment->paidAt = $ride->getPickupAt()->setTime(0, 0);
-                $this->payments->record($ride->getInvoice(), $payment);
-            }
-        }
+        $this->loadHistory($customers, [$drivers[0], $drivers[1]]);
+        Clock::set(new NativeClock());
 
         $trips = [
             [0, '12 rue de Rivoli, Paris', 'Aéroport Paris-Charles de Gaulle', '+1 day 06:30', 34.0, true, 2],
@@ -138,10 +121,63 @@ final readonly class LoadDemoDataCommand
         return Command::SUCCESS;
     }
 
+    /**
+     * @param list<Customer> $customers
+     * @param list<Driver>   $drivers
+     */
+    private function loadHistory(array $customers, array $drivers): void
+    {
+        $routes = [
+            ['Aéroport Paris-Charles de Gaulle', '12 rue de Rivoli, Paris', 33.5, true],
+            ['La Défense, Puteaux', 'Gare du Nord, Paris', 11.2, false],
+            ['Gare de Meaux', 'Aéroport Paris-Orly', 68.0, true],
+            ['3 place de la Bastille, Paris', 'Vincennes', 7.4, false],
+            ['Gare de Lyon, Paris', 'Boulogne-Billancourt', 12.8, false],
+            ['10 rue du Commerce, Melun', 'Gare de Lyon, Paris', 46.5, false],
+            ['Aéroport Paris-Orly', 'Gare Montparnasse, Paris', 18.3, true],
+            ['Place de l\'Hôtel de Ville, Meaux', 'Gare de Marne-la-Vallée Chessy', 24.1, false],
+        ];
+        $methods = [PaymentMethod::Card, PaymentMethod::Card, PaymentMethod::Transfer, PaymentMethod::Cash];
+        $today = new \DateTimeImmutable('today');
+
+        mt_srand(77);
+        for ($daysAgo = 175; $daysAgo >= 2; $daysAgo -= mt_rand(3, 9)) {
+            [$from, $to, $km, $airport] = $routes[mt_rand(0, \count($routes) - 1)];
+            $pickupAt = $today->modify(\sprintf('-%d days %02d:%02d', $daysAgo, mt_rand(6, 21), 15 * mt_rand(0, 3)));
+
+            Clock::set(new MockClock($pickupAt->modify('-2 days')));
+            $ride = $this->book($customers[mt_rand(0, \count($customers) - 1)], $from, $to, $pickupAt->format('Y-m-d H:i'), $km, $airport, mt_rand(1, 3));
+            $this->workflow->assign($ride, $drivers[mt_rand(0, \count($drivers) - 1)]);
+
+            Clock::set(new MockClock($pickupAt));
+            $this->workflow->start($ride);
+            Clock::set(new MockClock($pickupAt->modify(\sprintf('+%d minutes', (int) ($km * 2) + 10))));
+            $this->workflow->complete($ride);
+            $this->entityManager->refresh($ride);
+
+            $invoice = $ride->getInvoice();
+            if (null === $invoice || ($daysAgo < 20 && 0 === mt_rand(0, 2))) {
+                continue;
+            }
+
+            $paidAt = $pickupAt->modify(\sprintf('+%d days', mt_rand(0, 12)))->setTime(0, 0);
+            if ($paidAt > $today) {
+                continue;
+            }
+
+            Clock::set(new MockClock($paidAt->setTime(18, 0)));
+            $payment = new PaymentData();
+            $payment->amountCents = 0 === mt_rand(0, 9) ? intdiv($invoice->getBalance()->cents, 2) : $invoice->getBalance()->cents;
+            $payment->method = $methods[mt_rand(0, \count($methods) - 1)];
+            $payment->paidAt = $paidAt;
+            $this->payments->record($invoice, $payment);
+        }
+    }
+
     private function purge(): void
     {
         $connection = $this->entityManager->getConnection();
-        $connection->executeStatement('TRUNCATE payment, invoice, ride, "user", customer, driver, messenger_messages RESTART IDENTITY CASCADE');
+        $connection->executeStatement('TRUNCATE api_token, payment, invoice, ride, "user", customer, driver, messenger_messages RESTART IDENTITY CASCADE');
         $this->entityManager->clear();
     }
 

@@ -43,7 +43,7 @@ final class PricingResolverTest extends TestCase
     {
         $this->expectException(\LogicException::class);
 
-        (new PricingResolver([new AirportFlatPricing(55)]))->priceFor(new Trip(10));
+        new PricingResolver([new AirportFlatPricing(55)])->priceFor(new Trip(10));
     }
 
     public function testTripRejectsNonPositiveDistance(): void

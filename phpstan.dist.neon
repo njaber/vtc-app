@@ -1,0 +1,14 @@
+parameters:
+    level: max
+    paths:
+        - config/
+        - src/
+        - tests/
+    excludePaths:
+        - config/reference.php
+    symfony:
+        containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+        consoleApplicationLoader: tests/console-application.php
+    doctrine:
+        objectManagerLoader: tests/object-manager.php
+        allowNullablePropertyForRequiredField: true

@@ -49,6 +49,14 @@ jobs:
             - run: composer validate --no-check-publish
             - run: composer install --no-interaction --no-progress --prefer-dist
 
+            - name: Style (PHP-CS-Fixer)
+              run: vendor/bin/php-cs-fixer fix --dry-run --diff
+
+            - name: Analyse statique (PHPStan, niveau max)
+              run: |
+                  bin/console cache:warmup --env=dev
+                  vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
             - name: Lint
               run: |
                   bin/console lint:container

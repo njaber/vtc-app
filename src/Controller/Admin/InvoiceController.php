@@ -75,6 +75,9 @@ final class InvoiceController extends AbstractController
         return $this->render('admin/invoice/show.html.twig', ['invoice' => $invoice, 'paymentForm' => $form], new Response(status: Response::HTTP_UNPROCESSABLE_ENTITY));
     }
 
+    /**
+     * @return FormInterface<PaymentData>
+     */
     private function createPaymentForm(Invoice $invoice, ClockInterface $clock): FormInterface
     {
         $data = new PaymentData();

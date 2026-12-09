@@ -43,7 +43,7 @@ final class RideVoter extends Voter
         $isCustomer = null !== $user->getCustomer() && $subject->getCustomer() === $user->getCustomer();
 
         return match ($attribute) {
-            self::VIEW => $isDriver || $isCustomer,
+            self::VIEW => $isDriver || $isCustomer || \in_array('ROLE_ADMIN', $user->getRoles(), true),
             self::DRIVE => $isDriver,
             self::CANCEL => $isCustomer && $this->customerCanStillCancel($subject, $vote),
             default => false,

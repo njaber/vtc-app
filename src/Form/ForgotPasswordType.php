@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Form;
 
+use App\Security\PasswordResetRequest;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EmailType;
 use Symfony\Component\Form\FormBuilderInterface;
-use Symfony\Component\Validator\Constraints\Email;
-use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\OptionsResolver\OptionsResolver;
 
+/**
+ * @extends AbstractType<PasswordResetRequest>
+ */
 final class ForgotPasswordType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
@@ -17,7 +20,11 @@ final class ForgotPasswordType extends AbstractType
         $builder->add('email', EmailType::class, [
             'label' => 'E-mail de votre compte',
             'attr' => ['autocomplete' => 'email', 'autofocus' => true],
-            'constraints' => [new NotBlank(), new Email()],
         ]);
+    }
+
+    public function configureOptions(OptionsResolver $resolver): void
+    {
+        $resolver->setDefaults(['data_class' => PasswordResetRequest::class]);
     }
 }

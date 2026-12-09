@@ -123,7 +123,7 @@ final readonly class Mailer
      */
     private function send(Address $to, string $subject, string $template, array $context, array $pdfAttachments = []): void
     {
-        $email = (new TemplatedEmail())
+        $email = new TemplatedEmail()
             ->from(new Address($this->fromAddress, 'VTC Manager'))
             ->to($to)
             ->subject($subject)

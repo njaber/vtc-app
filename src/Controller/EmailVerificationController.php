@@ -26,9 +26,12 @@ final class EmailVerificationController extends AbstractController
         UserRepository $users,
         SignedAccountLinks $links,
         AccountProvisioner $provisioner,
-        #[MapQueryParameter] int $id,
-        #[MapQueryParameter] int $expires,
-        #[MapQueryParameter] string $hash,
+        #[MapQueryParameter]
+        int $id,
+        #[MapQueryParameter]
+        int $expires,
+        #[MapQueryParameter]
+        string $hash,
     ): Response {
         $user = $users->find($id);
 

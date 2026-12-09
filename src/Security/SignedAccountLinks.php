@@ -23,7 +23,8 @@ final readonly class SignedAccountLinks
 
     public function __construct(
         PropertyAccessorInterface $propertyAccessor,
-        #[Autowire('%kernel.secret%')] string $secret,
+        #[Autowire('%kernel.secret%')]
+        string $secret,
         private UrlGeneratorInterface $urlGenerator,
         private ClockInterface $clock,
     ) {

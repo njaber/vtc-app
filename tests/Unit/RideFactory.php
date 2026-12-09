@@ -24,29 +24,29 @@ final class RideFactory
         return $customer;
     }
 
-    public static function driver(bool $active = true): Driver
+    public static function driver(bool $active = true, string $lastName = 'Robert'): Driver
     {
         $driver = new Driver();
         $driver->setFirstName('Nicolas');
-        $driver->setLastName('Robert');
+        $driver->setLastName($lastName);
         $driver->setActive($active);
 
         return $driver;
     }
 
-    public static function ride(int $priceCents = 2200): Ride
+    public static function ride(int $priceCents = 2200, string $pickupAt = '2026-12-24 09:00'): Ride
     {
         $ride = new Ride(
             customer: self::customer(),
             pickupAddress: 'Gare de Lyon, Paris',
             dropoffAddress: 'Montreuil',
-            pickupAt: new \DateTimeImmutable('2026-12-24 09:00'),
+            pickupAt: new \DateTimeImmutable($pickupAt),
             trip: new Trip(8.5),
             price: Money::fromCents($priceCents),
             bookedAt: new \DateTimeImmutable('2026-12-20 10:00'),
         );
 
-        (new \ReflectionProperty(Ride::class, 'id'))->setValue($ride, 42);
+        new \ReflectionProperty(Ride::class, 'id')->setValue($ride, 42);
 
         return $ride;
     }

@@ -11,6 +11,8 @@ use App\Notification\Message\SendAccountEmail;
 use App\Repository\UserRepository;
 use App\Security\AccountProvisioner;
 use App\Security\InvalidAccountLink;
+use App\Security\NewPassword;
+use App\Security\PasswordResetRequest;
 use App\Security\SignedAccountLinks;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -29,10 +31,11 @@ final class PasswordController extends AbstractController
         MessageBusInterface $bus,
         RateLimiterFactoryInterface $passwordResetLimiter,
     ): Response {
-        $form = $this->createForm(ForgotPasswordType::class)->handleRequest($request);
+        $resetRequest = new PasswordResetRequest();
+        $form = $this->createForm(ForgotPasswordType::class, $resetRequest)->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $email = mb_strtolower(trim((string) $form->get('email')->getData()));
+            $email = mb_strtolower(trim((string) $resetRequest->email));
             $limiter = $passwordResetLimiter->create($email.'|'.$request->getClientIp());
 
             if ($limiter->consume()->isAccepted() && null !== $user = $users->findOneBy(['email' => $email])) {
@@ -53,9 +56,12 @@ final class PasswordController extends AbstractController
         UserRepository $users,
         SignedAccountLinks $links,
         AccountProvisioner $provisioner,
-        #[MapQueryParameter] int $id,
-        #[MapQueryParameter] int $expires,
-        #[MapQueryParameter] string $hash,
+        #[MapQueryParameter]
+        int $id,
+        #[MapQueryParameter]
+        int $expires,
+        #[MapQueryParameter]
+        string $hash,
     ): Response {
         $user = $users->find($id);
 
@@ -70,10 +76,11 @@ final class PasswordController extends AbstractController
             return $this->redirectToRoute('app_forgot_password', status: Response::HTTP_SEE_OTHER);
         }
 
-        $form = $this->createForm(NewPasswordType::class)->handleRequest($request);
+        $newPassword = new NewPassword();
+        $form = $this->createForm(NewPasswordType::class, $newPassword)->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $provisioner->changePassword($user, $form->get('plainPassword')->getData());
+            $provisioner->changePassword($user, (string) $newPassword->plainPassword);
             $this->addFlash('success', 'Votre mot de passe a été modifié. Vous pouvez vous connecter.');
 
             return $this->redirectToRoute('app_login', status: Response::HTTP_SEE_OTHER);

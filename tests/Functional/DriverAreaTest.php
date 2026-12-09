@@ -27,13 +27,13 @@ final class DriverAreaTest extends AppWebTestCase
         $this->client->submitForm('Terminer la course');
 
         self::assertEmailCount(1);
-        $invoiceEmail = self::getMailerMessage();
+        $invoiceEmail = self::sentEmail();
         self::assertEmailHeaderSame($invoiceEmail, 'subject', 'Votre facture F-'.date('Y').'-00001');
         self::assertEmailAttachmentCount($invoiceEmail, 1);
 
         $this->client->followRedirect();
         self::assertSelectorTextContains('.badge', 'Terminée');
-        self::assertSame(RideStatus::Completed, $this->entityManager()->getRepository(Ride::class)->find($ride->getId())->getStatus());
+        self::assertSame(RideStatus::Completed, $this->findOne(Ride::class, ['id' => $ride->getId()])->getStatus());
         self::assertSame(1, $this->entityManager()->getRepository(Invoice::class)->count());
     }
 

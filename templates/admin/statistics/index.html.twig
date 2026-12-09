@@ -1,0 +1,58 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Statistiques{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Statistiques <span class="muted planning__range">sur {{ months }} mois</span></h1>
+    </header>
+
+    <section class="stats">
+        <div class="stat">
+            <span class="stat__label">Facturé TTC</span>
+            <span class="stat__value">{{ (totalInvoiced / 100)|number_format(2, ',', ' ') }} €</span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">Encaissé</span>
+            <span class="stat__value">{{ (totalCollected / 100)|number_format(2, ',', ' ') }} €</span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">Chauffeurs ayant roulé</span>
+            <span class="stat__value">{{ drivers|length }}</span>
+        </div>
+    </section>
+
+    <div class="grid-stats">
+        <section class="card">
+            <h2>Chiffre d'affaires par mois</h2>
+            <div class="chart">{{ render_chart(revenueChart, {'aria-label': 'Montants facturés et encaissés par mois'}) }}</div>
+        </section>
+        <section class="card">
+            <h2>Courses par statut</h2>
+            <div class="chart">{{ render_chart(statusChart, {'aria-label': 'Répartition des courses par statut'}) }}</div>
+        </section>
+    </div>
+
+    <section class="card">
+        <h2>Chauffeurs</h2>
+        {% if drivers is empty %}
+            <p class="muted">Aucune course terminée sur la période.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Chauffeur</th><th class="num">Courses terminées</th><th class="num">Chiffre d'affaires TTC</th><th class="num">Panier moyen</th></tr></thead>
+                    <tbody>
+                        {% for row in drivers %}
+                            <tr>
+                                <td><a href="{{ path('driver_show', {id: row.driver.id}) }}">{{ row.driver.fullName }}</a></td>
+                                <td class="num">{{ row.rides }}</td>
+                                <td class="num">{{ row.revenue.format }}</td>
+                                <td class="num">{{ (row.revenue.cents / row.rides / 100)|number_format(2, ',', ' ') }} €</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

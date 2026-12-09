@@ -20,7 +20,7 @@ final class RideLifecycleTest extends AppWebTestCase
         $this->client->submitForm('Réserver', [
             'ride_booking[pickupAddress]' => 'Gare de Lyon, Paris',
             'ride_booking[dropoffAddress]' => 'Montreuil',
-            'ride_booking[pickupAt]' => (new \DateTimeImmutable('+1 day'))->format('Y-m-d\TH:i'),
+            'ride_booking[pickupAt]' => new \DateTimeImmutable('+1 day')->format('Y-m-d\TH:i'),
             'ride_booking[distanceKm]' => '12',
         ]);
 
@@ -28,7 +28,7 @@ final class RideLifecycleTest extends AppWebTestCase
         $this->client->followRedirect();
         self::assertSelectorTextContains('.flash--success', '26,60');
 
-        $ride = $this->entityManager()->getRepository(Ride::class)->findOneBy([]);
+        $ride = $this->findOne(Ride::class);
         self::assertSame(RideStatus::Booked, $ride->getStatus());
 
         $this->client->submitForm('Affecter', ['assign_driver[driver]' => (string) $driver->getId()]);
@@ -41,8 +41,7 @@ final class RideLifecycleTest extends AppWebTestCase
         $this->client->followRedirect();
 
         self::assertSelectorTextContains('.badge', 'Terminée');
-        $invoice = $this->entityManager()->getRepository(Invoice::class)->findOneBy([]);
-        self::assertNotNull($invoice);
+        $invoice = $this->findOne(Invoice::class);
         self::assertMatchesRegularExpression('/^F-\d{4}-00001$/', $invoice->getNumber());
         self::assertSame(2660, $invoice->getTotalIncludingTax()->cents);
 
@@ -72,7 +71,7 @@ final class RideLifecycleTest extends AppWebTestCase
         $this->logIn();
         $customer = $this->createCustomer();
         $driver = $this->createDriver();
-        $pickupAt = (new \DateTimeImmutable('+1 day'))->format('Y-m-d\T10:00');
+        $pickupAt = new \DateTimeImmutable('+1 day')->format('Y-m-d\T10:00');
 
         foreach (['10:00', '10:30'] as $time) {
             $this->client->request('GET', '/admin/courses/nouvelle?client='.$customer->getId());

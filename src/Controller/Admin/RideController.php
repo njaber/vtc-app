@@ -16,8 +16,8 @@ use App\Form\RideBookingType;
 use App\Repository\CustomerRepository;
 use App\Repository\RideRepository;
 use Psr\Clock\ClockInterface;
-use Symfony\Component\Form\FormInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
@@ -52,7 +52,8 @@ final class RideController extends AbstractController
         RideBooker $booker,
         CustomerRepository $customers,
         ClockInterface $clock,
-        #[MapQueryParameter] ?int $client = null,
+        #[MapQueryParameter]
+        ?int $client = null,
     ): Response {
         $booking = new RideBooking();
         $booking->customer = null !== $client ? $customers->find($client) : null;
@@ -119,6 +120,9 @@ final class RideController extends AbstractController
         return $this->applyTransition(fn () => $this->workflow->cancel($ride), 'Course annulée.', 'ride_show', ['id' => $ride->getId()]);
     }
 
+    /**
+     * @return FormInterface<array{driver: ?Driver}>
+     */
     private function createAssignForm(Ride $ride): FormInterface
     {
         return $this->createForm(AssignDriverType::class, ['driver' => $ride->getDriver()], [

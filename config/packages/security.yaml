@@ -12,6 +12,12 @@ security:
         dev:
             pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
             security: false
+        api:
+            pattern: ^/api/v1
+            stateless: true
+            provider: app_user_provider
+            access_token:
+                token_handler: App\Security\ApiTokenHandler
         main:
             lazy: true
             provider: app_user_provider
@@ -35,6 +41,7 @@ security:
         - { path: ^/chauffeur, roles: ROLE_DRIVER }
         - { path: ^/mon-compte, roles: ROLE_CUSTOMER }
         - { path: ^/connexion/suite, roles: IS_AUTHENTICATED }
+        - { path: ^/api/v1, roles: IS_AUTHENTICATED }
 
 when@test:
     security:

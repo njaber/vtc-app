@@ -28,8 +28,10 @@ final readonly class CreateUserCommand
 
     public function __invoke(
         SymfonyStyle $io,
-        #[Argument('Adresse e-mail de connexion')] string $email,
-        #[Option('Mot de passe (demandé si absent)')] ?string $password = null,
+        #[Argument('Adresse e-mail de connexion')]
+        string $email,
+        #[Option('Mot de passe (demandé si absent)')]
+        ?string $password = null,
     ): int {
         if (null !== $this->users->findOneBy(['email' => mb_strtolower($email)])) {
             $io->error('Ce compte existe déjà.');
@@ -38,7 +40,7 @@ final readonly class CreateUserCommand
         }
 
         $password ??= $io->askHidden('Mot de passe');
-        if (null === $password || \strlen($password) < 8) {
+        if (!\is_string($password) || \strlen($password) < 8) {
             $io->error('Le mot de passe doit contenir au moins 8 caractères.');
 
             return Command::FAILURE;

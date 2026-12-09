@@ -15,13 +15,28 @@
             </div>
         </div>
 
-        <div class="card estimator" data-controller="price-estimate" data-price-estimate-url-value="{{ path('api_price_estimate') }}">
+        <div class="card estimator"
+             data-controller="price-estimate itinerary"
+             data-price-estimate-url-value="{{ path('api_price_estimate') }}"
+             data-itinerary-addresses-url-value="{{ path('api_address_search') }}"
+             data-itinerary-itinerary-url-value="{{ path('api_itinerary') }}">
             <h2>Estimer le prix</h2>
             <div class="field">
-                <label for="estimate-distance">Distance (km)</label>
-                <input id="estimate-distance" type="number" min="0.1" step="0.1" value="15" data-price-estimate-target="distance" data-action="input->price-estimate#update">
+                <label for="estimate-from">Départ</label>
+                <input id="estimate-from" type="text" list="estimate-from-suggestions" autocomplete="off" placeholder="Adresse, gare, aéroport…" data-itinerary-target="pickup" data-action="input->itinerary#suggest change->itinerary#compute">
+                <datalist id="estimate-from-suggestions"></datalist>
             </div>
-            <label class="checkbox"><input type="checkbox" data-price-estimate-target="airport" data-action="change->price-estimate#update"> Transfert aéroport</label>
+            <div class="field">
+                <label for="estimate-to">Arrivée</label>
+                <input id="estimate-to" type="text" list="estimate-to-suggestions" autocomplete="off" placeholder="Adresse, gare, aéroport…" data-itinerary-target="dropoff" data-action="input->itinerary#suggest change->itinerary#compute">
+                <datalist id="estimate-to-suggestions"></datalist>
+            </div>
+            <p class="itinerary muted" data-itinerary-target="status" aria-live="polite"></p>
+            <div class="field">
+                <label for="estimate-distance">Distance (km)</label>
+                <input id="estimate-distance" type="number" min="0.1" step="0.1" value="15" data-price-estimate-target="distance" data-itinerary-target="distance" data-action="input->price-estimate#update">
+            </div>
+            <label class="checkbox"><input type="checkbox" data-price-estimate-target="airport" data-itinerary-target="airport" data-action="change->price-estimate#update"> Transfert aéroport</label>
             <p class="estimate">Prix estimé : <strong data-price-estimate-target="output">—</strong></p>
         </div>
     </section>

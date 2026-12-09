@@ -25,7 +25,7 @@ final class CustomerAccountTest extends AppWebTestCase
 
         self::assertResponseRedirects('/mon-compte');
         self::assertEmailCount(1);
-        $verification = self::getMailerMessage();
+        $verification = self::sentEmail();
         self::assertEmailHeaderSame($verification, 'subject', 'Confirmez votre adresse e-mail');
         $this->client->followRedirect();
         self::assertSelectorExists('.notice');
@@ -35,7 +35,7 @@ final class CustomerAccountTest extends AppWebTestCase
         $this->client->followRedirect();
         self::assertSelectorTextContains('.flash--error', 'Confirmez d\'abord');
 
-        $this->client->request('GET', $this->linkFrom($verification));
+        $this->client->request('GET', self::linkIn($verification));
         self::assertResponseRedirects('/mon-compte');
         $this->client->followRedirect();
         self::assertSelectorTextContains('.flash--success', 'Adresse e-mail confirmée');
@@ -44,21 +44,21 @@ final class CustomerAccountTest extends AppWebTestCase
         $this->client->submitForm('Réserver', [
             'ride_booking[pickupAddress]' => '10 rue du Commerce, Melun',
             'ride_booking[dropoffAddress]' => 'Aéroport Paris-Orly',
-            'ride_booking[pickupAt]' => (new \DateTimeImmutable('+2 days'))->format('Y-m-d\TH:i'),
+            'ride_booking[pickupAt]' => new \DateTimeImmutable('+2 days')->format('Y-m-d\TH:i'),
             'ride_booking[distanceKm]' => '45',
             'ride_booking[toAirport]' => '1',
         ]);
 
         self::assertEmailCount(1);
-        $email = self::getMailerMessage();
+        $email = self::sentEmail();
         self::assertEmailAddressContains($email, 'to', 'julie@example.com');
         self::assertEmailHtmlBodyContains($email, '55,00');
 
         $this->client->followRedirect();
         self::assertSelectorTextContains('h1', 'Course C-');
 
-        $customer = $this->entityManager()->getRepository(Customer::class)->findOneBy(['email' => 'julie@example.com']);
-        $ride = $this->entityManager()->getRepository(Ride::class)->findOneBy([]);
+        $customer = $this->findOne(Customer::class, ['email' => 'julie@example.com']);
+        $ride = $this->findOne(Ride::class);
         self::assertSame($customer->getId(), $ride->getCustomer()->getId());
         self::assertSame(5500, $ride->getPrice()->cents);
     }
@@ -74,14 +74,14 @@ final class CustomerAccountTest extends AppWebTestCase
             'registration[plainPassword][first]' => 'motdepasse',
             'registration[plainPassword][second]' => 'motdepasse',
         ]);
-        $link = $this->linkFrom(self::getMailerMessage());
+        $link = self::linkIn(self::sentEmail());
 
         $this->client->request('GET', $link);
         $this->client->request('GET', str_replace('hash=', 'hash=x', $link));
         $this->client->followRedirect();
 
         self::assertSelectorNotExists('.flash--error');
-        self::assertTrue($this->entityManager()->getRepository(User::class)->findOneBy(['email' => 'julie@example.com'])->isEmailVerified());
+        self::assertTrue($this->findOne(User::class, ['email' => 'julie@example.com'])->isEmailVerified());
     }
 
     public function testRegistrationRefusesExistingCustomerFile(): void
@@ -115,7 +115,7 @@ final class CustomerAccountTest extends AppWebTestCase
         self::assertEmailCount(1);
         $this->client->followRedirect();
         self::assertSelectorTextContains('.flash--success', 'Course annulée');
-        self::assertSame(RideStatus::Cancelled, $this->entityManager()->getRepository(Ride::class)->find($ride->getId())->getStatus());
+        self::assertSame(RideStatus::Cancelled, $this->findOne(Ride::class, ['id' => $ride->getId()])->getStatus());
     }
 
     public function testCancelButtonHiddenOneHourBeforePickup(): void
@@ -138,13 +138,5 @@ final class CustomerAccountTest extends AppWebTestCase
         $this->client->request('GET', '/mon-compte/courses/'.$ride->getId());
 
         self::assertResponseStatusCodeSame(403);
-    }
-
-    private function linkFrom(\Symfony\Component\Mime\RawMessage $email): string
-    {
-        \assert($email instanceof \Symfony\Component\Mime\Email);
-        preg_match('#href="(http[^"]+)"#', (string) $email->getHtmlBody(), $matches);
-
-        return html_entity_decode($matches[1]);
     }
 }

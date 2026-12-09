@@ -44,4 +44,42 @@
             </div>
         {% endif %}
     </section>
+
+    <section class="card" id="api">
+        <h2>Accès API</h2>
+        <p class="muted">Les jetons permettent à une application de réserver et de suivre vos courses en votre nom. <a href="{{ path('app.swagger_ui') }}">Documentation de l'API</a></p>
+
+        {% for token in app.flashes('api_token') %}
+            <div class="notice notice--token">
+                <p>Copiez ce jeton maintenant, il ne sera plus affiché :</p>
+                <code class="token">{{ token }}</code>
+            </div>
+        {% endfor %}
+
+        {% if apiTokens is not empty %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Nom</th><th>Jeton</th><th>Créé le</th><th>Expire le</th><th>Dernière utilisation</th><th></th></tr></thead>
+                    <tbody>
+                        {% for token in apiTokens %}
+                            <tr>
+                                <td>{{ token.name }}</td>
+                                <td class="mono">vtc_…{{ token.hint }}</td>
+                                <td class="nowrap">{{ token.createdAt|date('d/m/Y') }}</td>
+                                <td class="nowrap">{{ token.expiresAt ? token.expiresAt|date('d/m/Y') : 'Jamais' }}</td>
+                                <td class="nowrap">{{ token.lastUsedAt ? token.lastUsedAt|date('d/m/Y H:i') : '—' }}</td>
+                                <td class="num">{{ ui.post_button(path('account_api_token_revoke', {id: token.id}), 'Révoquer', 'api-token-revoke', 'btn btn--danger', 'Révoquer ce jeton ? Les applications qui l\'utilisent perdront l\'accès.') }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
+        {{ form_start(apiTokenForm, {attr: {class: 'token-form'}}) }}
+            {{ form_row(apiTokenForm.name) }}
+            {{ form_row(apiTokenForm.validForDays) }}
+            <button class="btn btn--primary" type="submit">Créer un jeton</button>
+        {{ form_end(apiTokenForm) }}
+    </section>
 {% endblock %}

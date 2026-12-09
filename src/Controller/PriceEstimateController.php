@@ -19,8 +19,10 @@ final readonly class PriceEstimateController
 
     #[Route('/api/estimation', name: 'api_price_estimate', methods: ['GET'])]
     public function __invoke(
-        #[MapQueryParameter] float $distanceKm,
-        #[MapQueryParameter] bool $airport = false,
+        #[MapQueryParameter]
+        float $distanceKm,
+        #[MapQueryParameter]
+        bool $airport = false,
     ): JsonResponse {
         if ($distanceKm <= 0 || $distanceKm > 1000) {
             return new JsonResponse(['error' => 'La distance doit être comprise entre 0 et 1000 km.'], JsonResponse::HTTP_BAD_REQUEST);

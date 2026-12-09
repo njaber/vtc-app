@@ -13,9 +13,12 @@ use App\Entity\Customer;
 use App\Entity\Invoice;
 use App\Entity\Ride;
 use App\Entity\User;
+use App\Form\ApiTokenType;
 use App\Form\RideBookingType;
+use App\Repository\ApiTokenRepository;
 use App\Repository\InvoiceRepository;
 use App\Repository\RideRepository;
+use App\Security\ApiTokenRequest;
 use App\Security\InvoiceVoter;
 use App\Security\RideVoter;
 use Psr\Clock\ClockInterface;
@@ -34,7 +37,7 @@ final class AccountController extends AbstractController
     use AppliesRideTransitions;
 
     #[Route('', name: 'account_index', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user, RideRepository $rides, InvoiceRepository $invoices): Response
+    public function index(#[CurrentUser] User $user, RideRepository $rides, InvoiceRepository $invoices, ApiTokenRepository $apiTokens): Response
     {
         $customer = $this->customerOf($user);
 
@@ -43,6 +46,10 @@ final class AccountController extends AbstractController
             'customer' => $customer,
             'rides' => $rides->findForCustomer($customer),
             'invoices' => $invoices->findForCustomer($customer),
+            'apiTokens' => $apiTokens->findForUser($user),
+            'apiTokenForm' => $this->createForm(ApiTokenType::class, new ApiTokenRequest(), [
+                'action' => $this->generateUrl('account_api_token_create'),
+            ]),
         ]);
     }
 
@@ -91,7 +98,7 @@ final class AccountController extends AbstractController
             return $this->redirectToRoute('account_ride_show', ['id' => $ride->getId()], Response::HTTP_SEE_OTHER);
         }
 
-        return $this->applyTransition(fn () => $workflow->cancel($ride), 'Course annulée.', 'account_ride_show', ['id' => $ride->getId()]);
+        return $this->applyTransition(static fn () => $workflow->cancel($ride), 'Course annulée.', 'account_ride_show', ['id' => $ride->getId()]);
     }
 
     #[Route('/factures/{id}', name: 'account_invoice_show', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]

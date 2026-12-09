@@ -14,6 +14,7 @@ use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Mime\Email;
 
 abstract class AppWebTestCase extends WebTestCase
 {
@@ -23,7 +24,7 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $this->client = static::createClient();
         $this->entityManager()->getConnection()
-            ->executeStatement('TRUNCATE payment, invoice, ride, "user", customer, driver RESTART IDENTITY CASCADE');
+            ->executeStatement('TRUNCATE api_token, payment, invoice, ride, "user", customer, driver RESTART IDENTITY CASCADE');
     }
 
     protected function entityManager(): EntityManagerInterface
@@ -82,6 +83,37 @@ abstract class AppWebTestCase extends WebTestCase
         $booking->distanceKm = $distanceKm;
 
         return static::getContainer()->get(RideBooker::class)->book($booking);
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T>      $class
+     * @param array<string, mixed> $criteria
+     *
+     * @return T
+     */
+    protected function findOne(string $class, array $criteria = []): object
+    {
+        $entity = $this->entityManager()->getRepository($class)->findOneBy($criteria);
+        self::assertNotNull($entity, \sprintf('Aucun %s ne correspond.', $class));
+
+        return $entity;
+    }
+
+    protected static function sentEmail(int $index = 0): Email
+    {
+        $email = self::getMailerMessage($index);
+        self::assertInstanceOf(Email::class, $email);
+
+        return $email;
+    }
+
+    protected static function linkIn(Email $email): string
+    {
+        self::assertSame(1, preg_match('#href="(http[^"]+)"#', (string) $email->getHtmlBody(), $matches));
+
+        return html_entity_decode($matches[1]);
     }
 
     protected function workflow(): RideWorkflow

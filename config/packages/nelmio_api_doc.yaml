@@ -1,0 +1,22 @@
+nelmio_api_doc:
+    html_config:
+        assets_mode: bundle
+    documentation:
+        info:
+            title: VTC Manager API
+            description: |
+                API de réservation et de suivi des courses. Authentification par jeton :
+                créez un jeton depuis « Mon compte » puis envoyez-le dans l'en-tête
+                `Authorization: Bearer <jeton>`.
+            version: 1.0.0
+        components:
+            securitySchemes:
+                Bearer:
+                    type: http
+                    scheme: bearer
+        security:
+            - Bearer: []
+    areas:
+        default:
+            path_patterns:
+                - ^/api/v1

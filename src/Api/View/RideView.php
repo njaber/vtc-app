@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api\View;
+
+use App\Entity\Ride;
+
+final readonly class RideView
+{
+    private function __construct(
+        public int $id,
+        public string $reference,
+        public string $status,
+        public string $statusLabel,
+        public string $customer,
+        public string $pickupAddress,
+        public string $dropoffAddress,
+        public \DateTimeImmutable $pickupAt,
+        public float $distanceKm,
+        public bool $toAirport,
+        public int $passengers,
+        public ?string $notes,
+        public MoneyView $price,
+        public ?DriverView $driver,
+        public ?InvoiceView $invoice,
+        public bool $cancellable,
+    ) {
+    }
+
+    public static function of(Ride $ride, bool $cancellable): self
+    {
+        $driver = $ride->getDriver();
+        $invoice = $ride->getInvoice();
+
+        return new self(
+            (int) $ride->getId(),
+            $ride->getReference(),
+            $ride->getStatus()->value,
+            $ride->getStatus()->label(),
+            $ride->getCustomer()->getFullName(),
+            $ride->getPickupAddress(),
+            $ride->getDropoffAddress(),
+            $ride->getPickupAt(),
+            $ride->getDistanceKm(),
+            $ride->isToAirport(),
+            $ride->getPassengers(),
+            $ride->getNotes(),
+            MoneyView::of($ride->getPrice()),
+            null === $driver ? null : DriverView::of($driver),
+            null === $invoice ? null : InvoiceView::of($invoice),
+            $cancellable,
+        );
+    }
+}

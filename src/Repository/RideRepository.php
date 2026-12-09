@@ -9,6 +9,7 @@ use App\Entity\Driver;
 use App\Entity\Ride;
 use App\Entity\RideStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -37,6 +38,54 @@ class RideRepository extends ServiceEntityRepository
         }
 
         return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * @return Paginator<Ride>
+     */
+    public function paginate(?Customer $customer, ?Driver $driver, ?RideStatus $status, int $page, int $perPage): Paginator
+    {
+        $qb = $this->createQueryBuilder('r')
+            ->addSelect('c', 'd', 'i')
+            ->join('r.customer', 'c')
+            ->leftJoin('r.driver', 'd')
+            ->leftJoin('r.invoice', 'i')
+            ->orderBy('r.pickupAt', 'DESC')
+            ->addOrderBy('r.id', 'DESC')
+            ->setFirstResult(($page - 1) * $perPage)
+            ->setMaxResults($perPage);
+
+        if (null !== $customer) {
+            $qb->andWhere('r.customer = :customer')->setParameter('customer', $customer);
+        }
+        if (null !== $driver) {
+            $qb->andWhere('r.driver = :driver')->setParameter('driver', $driver);
+        }
+        if (null !== $status) {
+            $qb->andWhere('r.status = :status')->setParameter('status', $status);
+        }
+
+        return new Paginator($qb->getQuery());
+    }
+
+    /**
+     * @return list<Ride>
+     */
+    public function findScheduledBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        return $this->createQueryBuilder('r')
+            ->addSelect('c', 'd')
+            ->join('r.customer', 'c')
+            ->leftJoin('r.driver', 'd')
+            ->andWhere('r.pickupAt >= :from')
+            ->andWhere('r.pickupAt < :to')
+            ->andWhere('r.status != :cancelled')
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->setParameter('cancelled', RideStatus::Cancelled)
+            ->orderBy('r.pickupAt', 'ASC')
+            ->getQuery()
+            ->getResult();
     }
 
     /**
@@ -99,11 +148,10 @@ class RideRepository extends ServiceEntityRepository
             ->select('r.status AS status, COUNT(r.id) AS total')
             ->groupBy('r.status')
             ->getQuery()
-            ->getArrayResult();
+            ->getResult();
 
         foreach ($rows as $row) {
-            $status = $row['status'] instanceof RideStatus ? $row['status']->value : (string) $row['status'];
-            $counts[$status] = (int) $row['total'];
+            $counts[$row['status']->value] = (int) $row['total'];
         }
 
         return $counts;

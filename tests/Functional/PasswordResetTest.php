@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Entity\User;
-use Symfony\Component\Mime\Email;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class PasswordResetTest extends AppWebTestCase
@@ -20,7 +19,7 @@ final class PasswordResetTest extends AppWebTestCase
 
         self::assertResponseRedirects('/connexion');
         self::assertEmailCount(1);
-        $link = $this->linkFrom(self::getMailerMessage());
+        $link = self::linkIn(self::sentEmail());
 
         $this->client->request('GET', $link);
         $this->client->submitForm('Enregistrer', [
@@ -68,13 +67,5 @@ final class PasswordResetTest extends AppWebTestCase
         $this->entityManager()->flush();
 
         return $user;
-    }
-
-    private function linkFrom(\Symfony\Component\Mime\RawMessage $email): string
-    {
-        \assert($email instanceof Email);
-        preg_match('#href="(http[^"]+)"#', (string) $email->getHtmlBody(), $matches);
-
-        return html_entity_decode($matches[1]);
     }
 }

@@ -28,4 +28,23 @@ class PaymentRepository extends ServiceEntityRepository
             ->getQuery()
             ->getSingleScalarResult();
     }
+
+    /**
+     * @return array<string, int> collected cents by month (Y-m)
+     */
+    public function monthlyCollectedCents(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $rows = $this->getEntityManager()->getConnection()->fetchAllKeyValue(
+            "SELECT to_char(date_trunc('month', paid_at), 'YYYY-MM'), SUM(amount_cents)
+             FROM payment WHERE paid_at >= :from AND paid_at < :to GROUP BY 1",
+            ['from' => $from->format('Y-m-d H:i:s'), 'to' => $to->format('Y-m-d H:i:s')],
+        );
+
+        $cents = [];
+        foreach ($rows as $month => $total) {
+            $cents[(string) $month] = is_numeric($total) ? (int) $total : 0;
+        }
+
+        return $cents;
+    }
 }

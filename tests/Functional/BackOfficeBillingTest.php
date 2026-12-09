@@ -80,9 +80,9 @@ final class BackOfficeBillingTest extends AppWebTestCase
         $this->client->followRedirect();
 
         self::assertSelectorTextContains('.flash--success', 'ab-123-cd@example.com');
-        $user = $this->entityManager()->getRepository(User::class)->findOneBy(['email' => 'ab-123-cd@example.com']);
+        $user = $this->findOne(User::class, ['email' => 'ab-123-cd@example.com']);
         self::assertContains('ROLE_DRIVER', $user->getRoles());
-        self::assertSame($driver->getId(), $user->getDriver()->getId());
+        self::assertSame($driver->getId(), $user->getDriver()?->getId());
     }
 
     public function testAssigningADriverNotifiesCustomerAndDriver(): void
@@ -95,8 +95,8 @@ final class BackOfficeBillingTest extends AppWebTestCase
         $this->client->submitForm('Affecter', ['assign_driver[driver]' => (string) $driver->getId()]);
 
         self::assertEmailCount(2);
-        self::assertEmailAddressContains(self::getMailerMessage(0), 'to', 'claire@example.com');
-        self::assertEmailAddressContains(self::getMailerMessage(1), 'to', 'ab-123-cd@example.com');
+        self::assertEmailAddressContains(self::sentEmail(0), 'to', 'claire@example.com');
+        self::assertEmailAddressContains(self::sentEmail(1), 'to', 'ab-123-cd@example.com');
     }
 
     private function completedInvoice(): Invoice
@@ -106,13 +106,13 @@ final class BackOfficeBillingTest extends AppWebTestCase
         $this->workflow()->start($ride);
         $this->workflow()->complete($ride);
 
-        return $this->entityManager()->getRepository(Invoice::class)->findOneBy([]);
+        return $this->findOne(Invoice::class);
     }
 
     private function reload(Invoice $invoice): Invoice
     {
         $this->entityManager()->clear();
 
-        return $this->entityManager()->getRepository(Invoice::class)->find($invoice->getId());
+        return $this->findOne(Invoice::class, ['id' => $invoice->getId()]);
     }
 }

@@ -9,6 +9,7 @@ use App\Entity\Driver;
 use App\Form\AccountAccessType;
 use App\Security\AccountAlreadyExists;
 use App\Security\AccountProvisioner;
+use App\Security\NewPassword;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -26,10 +27,11 @@ final class AccessController extends AbstractController
     #[Route('/admin/chauffeurs/{id}/acces', name: 'driver_access', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
     public function driver(Request $request, Driver $driver): Response
     {
-        $form = $this->createForm(AccountAccessType::class)->handleRequest($request);
+        $access = new NewPassword();
+        $form = $this->createForm(AccountAccessType::class, $access)->handleRequest($request);
 
         if ($this->isValid($form)) {
-            $this->tryCreate(fn () => $this->provisioner->createForDriver($driver, $form->get('plainPassword')->getData()), (string) $driver->getEmail());
+            $this->tryCreate(fn () => $this->provisioner->createForDriver($driver, (string) $access->plainPassword), (string) $driver->getEmail());
         }
 
         return $this->redirectToRoute('driver_show', ['id' => $driver->getId()], Response::HTTP_SEE_OTHER);
@@ -38,15 +40,19 @@ final class AccessController extends AbstractController
     #[Route('/admin/clients/{id}/acces', name: 'customer_access', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
     public function customer(Request $request, Customer $customer): Response
     {
-        $form = $this->createForm(AccountAccessType::class)->handleRequest($request);
+        $access = new NewPassword();
+        $form = $this->createForm(AccountAccessType::class, $access)->handleRequest($request);
 
         if ($this->isValid($form)) {
-            $this->tryCreate(fn () => $this->provisioner->createForCustomer($customer, $form->get('plainPassword')->getData()), (string) $customer->getEmail());
+            $this->tryCreate(fn () => $this->provisioner->createForCustomer($customer, (string) $access->plainPassword), (string) $customer->getEmail());
         }
 
         return $this->redirectToRoute('customer_show', ['id' => $customer->getId()], Response::HTTP_SEE_OTHER);
     }
 
+    /**
+     * @param FormInterface<NewPassword> $form
+     */
     private function isValid(FormInterface $form): bool
     {
         if ($form->isSubmitted() && $form->isValid()) {

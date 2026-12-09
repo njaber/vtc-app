@@ -10,6 +10,18 @@ framework:
             policy: sliding_window
             limit: 3
             interval: '15 minutes'
+        geo:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+
+    http_client:
+        scoped_clients:
+            geoplateforme.client:
+                base_uri: 'https://data.geopf.fr'
+                timeout: 5
+                headers:
+                    Accept: application/json
 
     #esi: true
     #fragments: true
@@ -21,4 +33,6 @@ when@test:
             storage_factory_id: session.storage.factory.mock_file
         rate_limiter:
             password_reset:
+                policy: no_limit
+            geo:
                 policy: no_limit
