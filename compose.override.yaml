@@ -2,13 +2,15 @@
 services:
 ###> doctrine/doctrine-bundle ###
   database:
+    network_mode: bridge
     ports:
-      - "5432"
+      - "5432:5432"
 ###< doctrine/doctrine-bundle ###
 
 ###> symfony/mailer ###
   mailer:
     image: axllent/mailpit
+    network_mode: bridge
     ports:
       - "1025"
       - "8025"

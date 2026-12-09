@@ -1,0 +1,31 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Nouvelle course{% endblock %}
+
+{% block body %}
+    <header class="page-header">
+        <h1>Nouvelle course</h1>
+    </header>
+
+    <div class="card card--narrow" data-controller="price-estimate" data-price-estimate-url-value="{{ path('api_price_estimate') }}">
+        {{ form_start(form) }}
+            {{ form_row(form.customer) }}
+            {{ form_row(form.pickupAddress) }}
+            {{ form_row(form.dropoffAddress) }}
+            <div class="grid-3">
+                {{ form_row(form.pickupAt) }}
+                {{ form_row(form.distanceKm, {attr: {'data-price-estimate-target': 'distance', 'data-action': 'input->price-estimate#update'}}) }}
+                {{ form_row(form.passengers) }}
+            </div>
+            {{ form_row(form.toAirport, {attr: {'data-price-estimate-target': 'airport', 'data-action': 'change->price-estimate#update'}}) }}
+            {{ form_row(form.notes) }}
+
+            <p class="estimate">Prix estimé : <strong data-price-estimate-target="output">—</strong></p>
+
+            <div class="actions">
+                <button class="btn btn--primary" type="submit">Réserver</button>
+                <a class="btn btn--ghost" href="{{ path('ride_index') }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

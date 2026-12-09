@@ -1,0 +1,45 @@
+{% macro status(status) %}
+    <span class="badge badge--{{ status.value }}">{{ status.label }}</span>
+{% endmacro %}
+
+{% macro post_button(url, label, token_id, class = 'btn', confirm = null) %}
+    <form method="post" action="{{ url }}" class="inline-form"{% if confirm %} data-turbo-confirm="{{ confirm }}"{% endif %}>
+        <input type="hidden" name="_token" value="{{ csrf_token(token_id) }}" data-controller="csrf-protection">
+        <button type="submit" class="{{ class }}">{{ label }}</button>
+    </form>
+{% endmacro %}
+
+{% macro ride_table(rides, show_customer = true, show_driver = true) %}
+    {% if rides is empty %}
+        <p class="empty">Aucune course.</p>
+    {% else %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Réf.</th>
+                        <th>Date</th>
+                        {% if show_customer %}<th>Client</th>{% endif %}
+                        <th>Trajet</th>
+                        {% if show_driver %}<th>Chauffeur</th>{% endif %}
+                        <th>Statut</th>
+                        <th class="num">Prix</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ride in rides %}
+                        <tr>
+                            <td><a href="{{ path('ride_show', {id: ride.id}) }}">{{ ride.reference }}</a></td>
+                            <td class="nowrap">{{ ride.pickupAt|date('d/m/Y H:i') }}</td>
+                            {% if show_customer %}<td>{{ ride.customer.fullName }}</td>{% endif %}
+                            <td class="route">{{ ride.pickupAddress }} <span class="muted">→</span> {{ ride.dropoffAddress }}</td>
+                            {% if show_driver %}<td>{{ ride.driver ? ride.driver.fullName : '—' }}</td>{% endif %}
+                            <td>{{ _self.status(ride.status) }}</td>
+                            <td class="num nowrap">{{ ride.price.format }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+{% endmacro %}

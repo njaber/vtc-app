@@ -1,0 +1,28 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}{{ driver.fullName }}{% endblock %}
+
+{% block body %}
+    <header class="page-header">
+        <h1>{{ driver.fullName }} <span class="badge {{ driver.active ? 'badge--completed' : 'badge--cancelled' }}">{{ driver.active ? 'Actif' : 'Inactif' }}</span></h1>
+        <div class="actions">
+            <a class="btn" href="{{ path('driver_edit', {id: driver.id}) }}">Modifier</a>
+            {{ ui.post_button(path('driver_toggle', {id: driver.id}), driver.active ? 'Désactiver' : 'Réactiver', 'toggle', driver.active ? 'btn btn--danger' : 'btn') }}
+        </div>
+    </header>
+
+    <section class="card">
+        <dl class="details">
+            <dt>E-mail</dt><dd><a href="mailto:{{ driver.email }}">{{ driver.email }}</a></dd>
+            <dt>Téléphone</dt><dd><a href="tel:{{ driver.phone|replace({' ': ''}) }}">{{ driver.phone }}</a></dd>
+            <dt>Carte VTC</dt><dd class="mono">{{ driver.vtcCardNumber }}</dd>
+            <dt>Véhicule</dt><dd>{{ driver.vehicleModel }} · <span class="mono">{{ driver.licensePlate }}</span></dd>
+        </dl>
+    </section>
+
+    <section class="card">
+        <h2>Courses</h2>
+        {{ ui.ride_table(rides, true, false) }}
+    </section>
+{% endblock %}

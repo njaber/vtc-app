@@ -1,0 +1,44 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Facture {{ invoice.number }}{% endblock %}
+
+{% block body %}
+    <header class="page-header no-print">
+        <h1>Facture {{ invoice.number }}</h1>
+        <div class="actions">
+            <button class="btn btn--primary" type="button" onclick="window.print()">Imprimer / PDF</button>
+            <a class="btn" href="{{ path('ride_show', {id: invoice.ride.id}) }}">Voir la course</a>
+        </div>
+    </header>
+
+    <article class="card invoice">
+        <header class="invoice__header">
+            <div>
+                <p class="invoice__brand"><span class="brand__logo">V</span> VTC Manager</p>
+            </div>
+            <div class="invoice__meta">
+                <p class="invoice__title">Facture</p>
+                <p class="mono">{{ invoice.number }}</p>
+                <p>Émise le {{ invoice.issuedAt|date('d/m/Y') }}</p>
+            </div>
+        </header>
+
+        <section class="invoice__billed">
+            <p class="muted">Facturé à</p>
+            <p><strong>{{ invoice.billedName }}</strong></p>
+            {% if invoice.billedCompany %}<p>{{ invoice.billedCompany }}</p>{% endif %}
+            <p>{{ invoice.billedEmail }}</p>
+        </section>
+
+        <table class="table invoice__lines">
+            <thead><tr><th>Désignation</th><th class="num">Montant HT</th></tr></thead>
+            <tbody><tr><td>{{ invoice.description }}</td><td class="num nowrap">{{ invoice.totalExcludingTax.format }}</td></tr></tbody>
+        </table>
+
+        <dl class="invoice__totals">
+            <dt>Total HT</dt><dd>{{ invoice.totalExcludingTax.format }}</dd>
+            <dt>TVA {{ invoice.vatRate }} %</dt><dd>{{ invoice.vatAmount.format }}</dd>
+            <dt class="invoice__grand">Total TTC</dt><dd class="invoice__grand">{{ invoice.totalIncludingTax.format }}</dd>
+        </dl>
+    </article>
+{% endblock %}

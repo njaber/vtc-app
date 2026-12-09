@@ -9,3 +9,6 @@ framework:
             - submit
             - authenticate
             - logout
+            - ride-action
+            - delete
+            - toggle
