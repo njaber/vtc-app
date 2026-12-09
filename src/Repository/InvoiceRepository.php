@@ -26,8 +26,8 @@ class InvoiceRepository extends ServiceEntityRepository
     public function findByPaymentStatus(?InvoicePaymentStatus $status): array
     {
         $qb = $this->createQueryBuilder('i')
-            ->orderBy('i.issuedAt', 'DESC')
-            ->addOrderBy('i.id', 'DESC');
+            ->orderBy('i.issuedAt', \SortDirection::Descending)
+            ->addOrderBy('i.id', \SortDirection::Descending);
 
         match ($status) {
             InvoicePaymentStatus::Unpaid => $qb->andWhere('i.paidCents = 0'),
@@ -49,7 +49,7 @@ class InvoiceRepository extends ServiceEntityRepository
             ->join('i.ride', 'r')
             ->andWhere('r.customer = :customer')
             ->setParameter('customer', $customer)
-            ->orderBy('i.issuedAt', 'DESC')
+            ->orderBy('i.issuedAt', \SortDirection::Descending)
             ->getQuery()
             ->getResult();
     }
@@ -102,5 +102,38 @@ class InvoiceRepository extends ServiceEntityRepository
             ->setParameter('to', $to)
             ->getQuery()
             ->getSingleScalarResult();
+    }
+
+    /**
+     * @return iterable<array{number: string, issuedAt: \DateTimeImmutable, billedName: string, billedCompany: ?string, billedEmail: string, description: string, totalCents: int, vatRate: int, paidCents: int}>
+     */
+    public function iterateIssuedBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): iterable
+    {
+        return $this->createQueryBuilder('i')
+            ->select('i.number', 'i.issuedAt', 'i.billedName', 'i.billedCompany', 'i.billedEmail', 'i.description', 'i.totalCents', 'i.vatRate', 'i.paidCents')
+            ->andWhere('i.issuedAt >= :from AND i.issuedAt < :to')
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->orderBy('i.number', \SortDirection::Ascending)
+            ->getQuery()
+            ->toIterable();
+    }
+
+    /**
+     * @return list<Invoice>
+     */
+    public function findDueForReminder(\DateTimeImmutable $now): array
+    {
+        $threshold = $now->modify(str_replace('+', '-', Invoice::REMINDER_INTERVAL));
+
+        return $this->createQueryBuilder('i')
+            ->andWhere('i.paidCents < i.totalCents')
+            ->andWhere('i.reminderCount < :max')
+            ->andWhere('COALESCE(i.lastReminderAt, i.issuedAt) <= :threshold')
+            ->setParameter('max', Invoice::MAX_REMINDERS)
+            ->setParameter('threshold', $threshold)
+            ->orderBy('i.issuedAt', \SortDirection::Ascending)
+            ->getQuery()
+            ->getResult();
     }
 }

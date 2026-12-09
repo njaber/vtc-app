@@ -18,3 +18,5 @@
         {{ ui.ride_table(history, true, false, 'driver_area_ride_show') }}
     </section>
 {% endblock %}
+
+{% block realtime %}{{ turbo_stream_from('drivers/' ~ driver.id ~ '/rides', private: true) }}{% endblock %}

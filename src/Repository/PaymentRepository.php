@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Payment;
+use App\Entity\PaymentMethod;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -46,5 +47,22 @@ class PaymentRepository extends ServiceEntityRepository
         }
 
         return $cents;
+    }
+
+    /**
+     * @return iterable<array{paidAt: \DateTimeImmutable, amountCents: int, method: PaymentMethod, reference: ?string, number: string, billedName: string}>
+     */
+    public function iterateBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): iterable
+    {
+        return $this->createQueryBuilder('p')
+            ->select('p.paidAt', 'p.amountCents', 'p.method', 'p.reference', 'i.number', 'i.billedName')
+            ->join('p.invoice', 'i')
+            ->andWhere('p.paidAt >= :from AND p.paidAt < :to')
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->orderBy('p.paidAt', \SortDirection::Ascending)
+            ->addOrderBy('p.id', \SortDirection::Ascending)
+            ->getQuery()
+            ->toIterable();
     }
 }

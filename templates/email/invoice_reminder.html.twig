@@ -1,0 +1,15 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    <p>Bonjour {{ invoice.billedName }},</p>
+    <p>Sauf erreur de notre part, la facture <strong>{{ invoice.number }}</strong> du {{ invoice.issuedAt|date('d/m/Y') }} n'est pas encore entièrement réglée.</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:16px 0;border-collapse:collapse;font-size:14px;">
+        <tr><td style="padding:6px 0;color:#6b7280;">Total TTC</td><td style="padding:6px 0;text-align:right;">{{ invoice.totalIncludingTax.format }}</td></tr>
+        {% if invoice.amountPaid.cents > 0 %}
+            <tr><td style="padding:6px 0;color:#6b7280;">Déjà réglé</td><td style="padding:6px 0;text-align:right;">{{ invoice.amountPaid.format }}</td></tr>
+        {% endif %}
+        <tr><td style="padding:8px 0;border-top:1px solid #e5e7eb;"><strong>Reste à payer</strong></td><td style="padding:8px 0;border-top:1px solid #e5e7eb;text-align:right;"><strong>{{ invoice.balance.format }}</strong></td></tr>
+    </table>
+    <p>La facture est jointe à nouveau à cet e-mail. Si vous avez réglé entre-temps, merci de ne pas tenir compte de ce message.</p>
+    {{ include('email/_button.html.twig', {url: url('account_invoice_show', {id: invoice.id}), label: 'Voir la facture'}) }}
+{% endblock %}

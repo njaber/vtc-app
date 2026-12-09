@@ -31,4 +31,14 @@ class ApiTokenRepository extends ServiceEntityRepository
     {
         return $this->findBy(['user' => $user], ['createdAt' => 'DESC']);
     }
+
+    public function deleteExpiredBefore(\DateTimeImmutable $date): int
+    {
+        return $this->createQueryBuilder('t')
+            ->delete()
+            ->andWhere('t.expiresAt < :date')
+            ->setParameter('date', $date)
+            ->getQuery()
+            ->execute();
+    }
 }

@@ -8,6 +8,7 @@ use App\Entity\Driver;
 use App\Entity\Ride;
 use App\Entity\RideStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -27,7 +28,7 @@ class DriverRepository extends ServiceEntityRepository
     public function findAllOrdered(): array
     {
         return $this->createQueryBuilder('d')
-            ->orderBy('d.active', 'DESC')
+            ->orderBy('d.active', \SortDirection::Descending)
             ->addOrderBy('d.lastName')
             ->getQuery()
             ->getResult();
@@ -47,7 +48,7 @@ class DriverRepository extends ServiceEntityRepository
     {
         $rows = $this->createQueryBuilder('d')
             ->select('d AS driver', 'COUNT(r.id) AS rides', 'SUM(r.priceCents) AS revenueCents')
-            ->join(Ride::class, 'r', 'WITH', 'r.driver = d')
+            ->join(Ride::class, 'r', Join::ON, 'r.driver = d')
             ->andWhere('r.status = :completed')
             ->andWhere('r.completedAt >= :from')
             ->andWhere('r.completedAt < :to')
@@ -55,7 +56,7 @@ class DriverRepository extends ServiceEntityRepository
             ->setParameter('from', $from)
             ->setParameter('to', $to)
             ->groupBy('d.id')
-            ->orderBy('revenueCents', 'DESC')
+            ->orderBy('revenueCents', \SortDirection::Descending)
             ->getQuery()
             ->getResult();
 

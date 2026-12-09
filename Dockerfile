@@ -35,6 +35,7 @@ USER www-data
 FROM nginx:1.27-alpine AS nginx
 
 ENV PHP_FPM_HOST=php:9000 \
+    MERCURE_HOST=mercure:80 \
     NGINX_PORT=80
 
 COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template

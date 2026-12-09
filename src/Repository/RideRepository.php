@@ -31,7 +31,7 @@ class RideRepository extends ServiceEntityRepository
             ->addSelect('c', 'd')
             ->join('r.customer', 'c')
             ->leftJoin('r.driver', 'd')
-            ->orderBy('r.pickupAt', 'DESC');
+            ->orderBy('r.pickupAt', \SortDirection::Descending);
 
         if (null !== $status) {
             $qb->andWhere('r.status = :status')->setParameter('status', $status);
@@ -50,8 +50,8 @@ class RideRepository extends ServiceEntityRepository
             ->join('r.customer', 'c')
             ->leftJoin('r.driver', 'd')
             ->leftJoin('r.invoice', 'i')
-            ->orderBy('r.pickupAt', 'DESC')
-            ->addOrderBy('r.id', 'DESC')
+            ->orderBy('r.pickupAt', \SortDirection::Descending)
+            ->addOrderBy('r.id', \SortDirection::Descending)
             ->setFirstResult(($page - 1) * $perPage)
             ->setMaxResults($perPage);
 
@@ -83,7 +83,7 @@ class RideRepository extends ServiceEntityRepository
             ->setParameter('from', $from)
             ->setParameter('to', $to)
             ->setParameter('cancelled', RideStatus::Cancelled)
-            ->orderBy('r.pickupAt', 'ASC')
+            ->orderBy('r.pickupAt', \SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }
@@ -101,7 +101,7 @@ class RideRepository extends ServiceEntityRepository
             ->andWhere('r.status IN (:open)')
             ->setParameter('from', $from)
             ->setParameter('open', [RideStatus::Booked, RideStatus::Assigned])
-            ->orderBy('r.pickupAt', 'ASC')
+            ->orderBy('r.pickupAt', \SortDirection::Ascending)
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
@@ -117,7 +117,7 @@ class RideRepository extends ServiceEntityRepository
             ->join('r.customer', 'c')
             ->andWhere('r.driver = :driver')
             ->setParameter('driver', $driver)
-            ->orderBy('r.pickupAt', 'DESC')
+            ->orderBy('r.pickupAt', \SortDirection::Descending)
             ->getQuery()
             ->getResult();
     }
@@ -132,7 +132,7 @@ class RideRepository extends ServiceEntityRepository
             ->leftJoin('r.driver', 'd')
             ->andWhere('r.customer = :customer')
             ->setParameter('customer', $customer)
-            ->orderBy('r.pickupAt', 'DESC')
+            ->orderBy('r.pickupAt', \SortDirection::Descending)
             ->getQuery()
             ->getResult();
     }
@@ -174,5 +174,26 @@ class RideRepository extends ServiceEntityRepository
             ->getSingleScalarResult();
 
         return $count > 0;
+    }
+
+    /**
+     * @return list<Ride>
+     */
+    public function findNeedingReminder(\DateTimeImmutable $now, \DateTimeImmutable $horizon, \DateTimeImmutable $bookedBefore): array
+    {
+        return $this->createQueryBuilder('r')
+            ->addSelect('c', 'd')
+            ->join('r.customer', 'c')
+            ->leftJoin('r.driver', 'd')
+            ->andWhere('r.reminderSentAt IS NULL')
+            ->andWhere('r.status IN (:open)')
+            ->andWhere('r.pickupAt > :now AND r.pickupAt <= :horizon')
+            ->andWhere('r.bookedAt <= :bookedBefore')
+            ->setParameter('open', [RideStatus::Booked, RideStatus::Assigned])
+            ->setParameter('now', $now)
+            ->setParameter('horizon', $horizon)
+            ->setParameter('bookedBefore', $bookedBefore)
+            ->getQuery()
+            ->getResult();
     }
 }

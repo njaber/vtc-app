@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Controller\Account;
 
 use App\Billing\InvoicePdf;
+use App\Billing\OnlinePayment\OnlinePaymentFailed;
+use App\Billing\OnlinePayment\PaymentGateway;
 use App\Booking\RideBooker;
 use App\Booking\RideBooking;
 use App\Booking\RideWorkflow;
@@ -26,7 +28,9 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -103,9 +107,35 @@ final class AccountController extends AbstractController
 
     #[Route('/factures/{id}', name: 'account_invoice_show', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
     #[IsGranted(InvoiceVoter::VIEW, 'invoice')]
-    public function showInvoice(Invoice $invoice): Response
+    public function showInvoice(Invoice $invoice, PaymentGateway $gateway, #[MapQueryParameter] ?string $paiement = null): Response
     {
-        return $this->render('account/invoice_show.html.twig', ['invoice' => $invoice]);
+        return $this->render('account/invoice_show.html.twig', [
+            'invoice' => $invoice,
+            'canPayOnline' => $gateway->isEnabled() && $invoice->getBalance()->cents > 0,
+            'paymentReturn' => $paiement,
+        ]);
+    }
+
+    #[Route('/factures/{id}/paiement-en-ligne', name: 'account_invoice_pay', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
+    #[IsGranted(InvoiceVoter::VIEW, 'invoice')]
+    public function payInvoice(Request $request, Invoice $invoice, PaymentGateway $gateway): Response
+    {
+        if (!$this->isCsrfTokenValid('invoice-pay', $request->getPayload()->getString('_token'))) {
+            throw $this->createAccessDeniedException('Jeton CSRF invalide.');
+        }
+        if (!$gateway->isEnabled() || $invoice->getBalance()->cents <= 0) {
+            throw $this->createNotFoundException();
+        }
+
+        $back = fn (string $status) => $this->generateUrl('account_invoice_show', ['id' => $invoice->getId(), 'paiement' => $status], UrlGeneratorInterface::ABSOLUTE_URL);
+
+        try {
+            return $this->redirect($gateway->checkoutUrl($invoice, $back('ok'), $back('annule')), Response::HTTP_SEE_OTHER);
+        } catch (OnlinePaymentFailed $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('account_invoice_show', ['id' => $invoice->getId()], Response::HTTP_SEE_OTHER);
+        }
     }
 
     #[Route('/factures/{id}/pdf', name: 'account_invoice_pdf', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]

@@ -14,3 +14,4 @@ framework:
             - toggle
             - resend-verification
             - api-token-revoke
+            - invoice-pay

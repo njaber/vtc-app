@@ -54,3 +54,5 @@
     </div>
     <p class="muted">{{ planning.rideCount }} course{{ planning.rideCount > 1 ? 's' }} cette semaine (hors annulées).</p>
 {% endblock %}
+
+{% block realtime %}{{ turbo_stream_from(constant('App\\Realtime\\RideTopics::ALL'), private: true) }}{% endblock %}

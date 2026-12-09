@@ -1,0 +1,40 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Exports comptables{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Exports comptables</h1>
+    </header>
+
+    <section class="card card--narrow">
+        <form method="get" data-turbo="false">
+            <div class="grid-2">
+                <div class="field">
+                    <label for="export-from">Du</label>
+                    <input id="export-from" type="date" name="du" value="{{ from|date('Y-m-d') }}" required>
+                </div>
+                <div class="field">
+                    <label for="export-to">Au (inclus)</label>
+                    <input id="export-to" type="date" name="au" value="{{ to|date('Y-m-d') }}" required>
+                </div>
+            </div>
+
+            <div class="exports">
+                <button class="export" type="submit" formaction="{{ path('export_download', {type: 'factures'}) }}">
+                    <strong>Factures</strong>
+                    <span>Une ligne par facture émise : client, HT, TVA, TTC, réglé, reste dû.</span>
+                </button>
+                <button class="export" type="submit" formaction="{{ path('export_download', {type: 'paiements'}) }}">
+                    <strong>Encaissements</strong>
+                    <span>Une ligne par paiement reçu, avec le mode et la référence.</span>
+                </button>
+                <button class="export" type="submit" formaction="{{ path('export_download', {type: 'journal-ventes'}) }}">
+                    <strong>Journal des ventes</strong>
+                    <span>Écritures équilibrées par facture : {{ constant('App\\Accounting\\AccountingExports::CUSTOMERS_ACCOUNT') }} au débit, {{ constant('App\\Accounting\\AccountingExports::REVENUE_ACCOUNT') }} et {{ constant('App\\Accounting\\AccountingExports::VAT_ACCOUNT') }} au crédit.</span>
+                </button>
+            </div>
+        </form>
+        <p class="muted">Fichiers CSV séparés par des points-virgules, encodés en UTF-8 avec BOM, montants à virgule : ils s'ouvrent directement dans Excel ou LibreOffice.</p>
+    </section>
+{% endblock %}

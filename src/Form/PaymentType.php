@@ -31,6 +31,7 @@ final class PaymentType extends AbstractType
             ->add('method', EnumType::class, [
                 'label' => 'Moyen de paiement',
                 'class' => PaymentMethod::class,
+                'choices' => array_values(array_filter(PaymentMethod::cases(), static fn (PaymentMethod $m) => $m->isManual())),
                 'choice_label' => static fn (PaymentMethod $m) => $m->label(),
             ])
             ->add('paidAt', DateType::class, [

@@ -16,6 +16,9 @@
 
     <section class="card no-print">
         <h2>Paiements</h2>
+        {% if invoice.reminderCount > 0 %}
+            <p class="muted">{{ invoice.reminderCount }} relance{{ invoice.reminderCount > 1 ? 's' }} envoyée{{ invoice.reminderCount > 1 ? 's' }}, la dernière le {{ invoice.lastReminderAt|date('d/m/Y') }}.</p>
+        {% endif %}
         {% if invoice.payments is empty %}
             <p class="muted">Aucun paiement enregistré.</p>
         {% else %}

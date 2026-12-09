@@ -39,3 +39,5 @@
         </section>
     </div>
 {% endblock %}
+
+{% block realtime %}{% if ride.driver %}{{ turbo_stream_from('drivers/' ~ ride.driver.id ~ '/rides', private: true) }}{% endif %}{% endblock %}

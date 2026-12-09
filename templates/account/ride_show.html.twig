@@ -43,3 +43,5 @@
         </section>
     </div>
 {% endblock %}
+
+{% block realtime %}{{ turbo_stream_from('customers/' ~ ride.customer.id ~ '/rides', private: true) }}{% endblock %}
