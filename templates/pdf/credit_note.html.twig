@@ -1,0 +1,12 @@
+{% extends 'pdf/layout.html.twig' %}
+
+{% set document = creditNote %}
+
+{% block document_title %}Avoir{% endblock %}
+{% block issued_suffix %}{% endblock %}
+{% block sign %}−{% endblock %}
+{% block meta %}<br>Sur la facture {{ creditNote.invoice.number }} du {{ creditNote.invoice.issuedAt|date('d/m/Y') }}{% endblock %}
+
+{% block terms %}
+    <p class="terms">Motif : {{ creditNote.reason }}<br>Cet avoir annule intégralement la facture {{ creditNote.invoice.number }}. Les sommes déjà réglées sont remboursées par le moyen de paiement d'origine.</p>
+{% endblock %}

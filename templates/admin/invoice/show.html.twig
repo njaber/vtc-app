@@ -1,4 +1,5 @@
 {% extends 'admin/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
 
 {% block title %}Facture {{ invoice.number }}{% endblock %}
 
@@ -12,6 +13,17 @@
         </div>
     </header>
 
+    {% if invoice.creditNote %}
+        {% set creditNote = invoice.creditNote %}
+        <div class="notice no-print">
+            <p>
+                Facture annulée le {{ creditNote.issuedAt|date('d/m/Y') }} par l'avoir <strong class="mono">{{ creditNote.number }}</strong>
+                ({{ creditNote.totalIncludingTax.format }}). Motif : {{ creditNote.reason }}
+            </p>
+            <p><a class="btn" href="{{ path('credit_note_pdf', {id: creditNote.id}) }}" data-turbo="false">Télécharger l'avoir</a></p>
+        </div>
+    {% endif %}
+
     {{ include('_invoice_document.html.twig') }}
 
     <section class="card no-print">
@@ -24,7 +36,7 @@
         {% else %}
             <div class="table-wrap">
                 <table class="table">
-                    <thead><tr><th>Date</th><th>Moyen</th><th>Référence</th><th class="num">Montant</th></tr></thead>
+                    <thead><tr><th>Date</th><th>Moyen</th><th>Référence</th><th class="num">Montant</th>{% if invoice.cancelled %}<th>Remboursement</th>{% endif %}</tr></thead>
                     <tbody>
                         {% for payment in invoice.payments %}
                             <tr>
@@ -32,6 +44,15 @@
                                 <td>{{ payment.method.label }}</td>
                                 <td class="mono">{{ payment.reference ?? '—' }}</td>
                                 <td class="num nowrap">{{ payment.amount.format }}</td>
+                                {% if invoice.cancelled %}
+                                    <td>
+                                        {% if payment.refunded %}
+                                            Remboursé le {{ payment.refundedAt|date('d/m/Y') }}{% if payment.refundReference %} · <span class="mono">{{ payment.refundReference }}</span>{% endif %}
+                                        {% else %}
+                                            {{ ui.post_button(path('payment_refund', {id: payment.id}), payment.method.manual ? 'Marquer remboursé' : 'Rembourser via Stripe', 'payment-refund', 'btn btn--small', 'Confirmer le remboursement de ' ~ payment.amount.format ~ ' ?') }}
+                                        {% endif %}
+                                    </td>
+                                {% endif %}
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -54,4 +75,18 @@
             {{ form_end(paymentForm) }}
         {% endif %}
     </section>
+
+    {% if not invoice.cancelled %}
+        <section class="card no-print">
+            <h2>Annuler la facture</h2>
+            <p class="muted">
+                Une facture émise ne se supprime pas : l'annulation émet un avoir du même montant, envoyé au client.
+                {% if invoice.amountPaid.cents > 0 %}Les paiements en ligne sont remboursés automatiquement via Stripe ; les autres sont à rembourser puis à marquer ici.{% endif %}
+            </p>
+            {{ form_start(creditNoteForm, {attr: {'data-turbo-confirm': 'Émettre un avoir et annuler la facture ' ~ invoice.number ~ ' ?'}}) }}
+                {{ form_row(creditNoteForm.reason) }}
+                <button class="btn btn--danger" type="submit">Émettre l'avoir</button>
+            {{ form_end(creditNoteForm) }}
+        </section>
+    {% endif %}
 {% endblock %}

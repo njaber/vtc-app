@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Billing\CreditNoteIssuer;
 use App\Billing\PaymentData;
 use App\Billing\PaymentRecorder;
+use App\Billing\PaymentRefunder;
 use App\Booking\RideBooker;
 use App\Booking\RideBooking;
 use App\Booking\RideWorkflow;
@@ -14,6 +16,8 @@ use App\Entity\Driver;
 use App\Entity\PaymentMethod;
 use App\Entity\Ride;
 use App\Entity\User;
+use App\Entity\Vehicle;
+use App\Entity\VehicleCategory;
 use App\Security\AccountProvisioner;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\Clock;
@@ -41,6 +45,8 @@ final readonly class LoadDemoDataCommand
         private RideWorkflow $workflow,
         private AccountProvisioner $provisioner,
         private PaymentRecorder $payments,
+        private CreditNoteIssuer $creditNotes,
+        private PaymentRefunder $refunder,
         #[Autowire('%kernel.environment%')]
         private string $environment,
     ) {
@@ -74,10 +80,12 @@ final readonly class LoadDemoDataCommand
         ]);
 
         $drivers = array_map($this->driver(...), [
-            ['Nicolas', 'Robert', 'nicolas.robert@example.com', '06 11 22 33 44', 'VTC-075-1001', 'Toyota Prius+', 'GA-101-AB', true],
-            ['Amina', 'Diallo', 'amina.diallo@example.com', '06 22 33 44 55', 'VTC-077-1002', 'Mercedes Classe E', 'GB-202-CD', true],
-            ['Lucas', 'Moreau', 'lucas.moreau@example.com', '06 33 44 55 66', 'VTC-092-1003', 'Tesla Model 3', 'GC-303-EF', false],
+            ['Nicolas', 'Robert', 'nicolas.robert@example.com', '06 11 22 33 44', 'VTC-075-1001', ['Toyota Prius+', 'GA-101-AB', VehicleCategory::Standard], true],
+            ['Amina', 'Diallo', 'amina.diallo@example.com', '06 22 33 44 55', 'VTC-077-1002', ['Mercedes Classe E', 'GB-202-CD', VehicleCategory::Business], true],
+            ['Lucas', 'Moreau', 'lucas.moreau@example.com', '06 33 44 55 66', 'VTC-092-1003', ['Tesla Model 3', 'GC-303-EF', VehicleCategory::Standard], false],
+            ['Sarah', 'Petit', 'sarah.petit@example.com', '06 44 55 66 77', 'VTC-093-1004', ['Mercedes Classe V', 'GD-404-GH', VehicleCategory::Van], true],
         ]);
+        $this->vehicle('Peugeot 508', 'GE-505-IJ', VehicleCategory::Standard);
 
         $this->entityManager->flush();
 
@@ -85,21 +93,21 @@ final readonly class LoadDemoDataCommand
         $this->provisioner->createForDriver($drivers[1], self::DRIVER_PASSWORD);
         $this->provisioner->createForCustomer($customers[0], self::CUSTOMER_PASSWORD);
 
-        $this->loadHistory($customers, [$drivers[0], $drivers[1]]);
+        $this->loadHistory($customers, [$drivers[0], $drivers[1], $drivers[3]]);
         Clock::set(new NativeClock());
 
         $trips = [
-            [0, '12 rue de Rivoli, Paris', 'Aéroport Paris-Charles de Gaulle', '+1 day 06:30', 34.0, true, 2],
-            [1, 'Gare de Lyon, Paris', '45 avenue de la République, Montreuil', '+1 day 09:00', 8.5, false, 1],
-            [2, '3 place de la Bastille, Paris', 'Aéroport Paris-Orly', '+2 days 14:15', 19.0, true, 3],
-            [3, 'Place de l\'Hôtel de Ville, Meaux', 'La Défense, Puteaux', '+3 days 08:00', 52.3, false, 1],
-            [4, '10 rue du Commerce, Melun', 'Gare de Marne-la-Vallée Chessy', '+4 days 17:45', 41.7, false, 4],
-            [0, 'Gare Montparnasse, Paris', '8 rue Oberkampf, Paris', '+1 hour', 5.2, false, 1],
+            [0, '12 rue de Rivoli, Paris', 'Aéroport Paris-Charles de Gaulle', '+1 day 06:30', 34.0, true, 2, VehicleCategory::Standard],
+            [1, 'Gare de Lyon, Paris', '45 avenue de la République, Montreuil', '+1 day 09:00', 8.5, false, 1, VehicleCategory::Business],
+            [2, '3 place de la Bastille, Paris', 'Aéroport Paris-Orly', '+2 days 14:15', 19.0, true, 6, VehicleCategory::Van],
+            [3, 'Place de l\'Hôtel de Ville, Meaux', 'La Défense, Puteaux', '+3 days 08:00', 52.3, false, 1, VehicleCategory::Business],
+            [4, '10 rue du Commerce, Melun', 'Gare de Marne-la-Vallée Chessy', '+4 days 17:45', 41.7, false, 4, VehicleCategory::Standard],
+            [0, 'Gare Montparnasse, Paris', '8 rue Oberkampf, Paris', '+1 hour', 5.2, false, 1, VehicleCategory::Business],
         ];
 
         $rides = [];
-        foreach ($trips as [$c, $from, $to, $when, $km, $airport, $pax]) {
-            $rides[] = $this->book($customers[$c], $from, $to, $when, $km, $airport, $pax);
+        foreach ($trips as [$c, $from, $to, $when, $km, $airport, $pax, $category]) {
+            $rides[] = $this->book($customers[$c], $from, $to, $when, $km, $airport, $pax, $category);
         }
 
         $this->workflow->assign($rides[0], $drivers[0]);
@@ -140,14 +148,18 @@ final readonly class LoadDemoDataCommand
         $methods = [PaymentMethod::Card, PaymentMethod::Card, PaymentMethod::Transfer, PaymentMethod::Cash];
         $today = new \DateTimeImmutable('today');
 
+        $cancelled = null;
+
         mt_srand(77);
         for ($daysAgo = 175; $daysAgo >= 2; $daysAgo -= mt_rand(3, 9)) {
             [$from, $to, $km, $airport] = $routes[mt_rand(0, \count($routes) - 1)];
             $pickupAt = $today->modify(\sprintf('-%d days %02d:%02d', $daysAgo, mt_rand(6, 21), 15 * mt_rand(0, 3)));
 
             Clock::set(new MockClock($pickupAt->modify('-2 days')));
-            $ride = $this->book($customers[mt_rand(0, \count($customers) - 1)], $from, $to, $pickupAt->format('Y-m-d H:i'), $km, $airport, mt_rand(1, 3));
-            $this->workflow->assign($ride, $drivers[mt_rand(0, \count($drivers) - 1)]);
+            $driver = $drivers[mt_rand(0, \count($drivers) - 1)];
+            $category = $driver->getVehicle()?->getCategory() ?? VehicleCategory::Standard;
+            $ride = $this->book($customers[mt_rand(0, \count($customers) - 1)], $from, $to, $pickupAt->format('Y-m-d H:i'), $km, $airport, mt_rand(1, $category->seats() - 1), $category);
+            $this->workflow->assign($ride, $driver);
 
             Clock::set(new MockClock($pickupAt));
             $this->workflow->start($ride);
@@ -171,17 +183,26 @@ final readonly class LoadDemoDataCommand
             $payment->method = $methods[mt_rand(0, \count($methods) - 1)];
             $payment->paidAt = $paidAt;
             $this->payments->record($invoice, $payment);
+
+            if (null === $cancelled && $daysAgo < 60) {
+                $cancelled = $invoice;
+                Clock::set(new MockClock($paidAt->modify('+3 days 10:00')));
+                $this->creditNotes->cancel($invoice, 'Course facturée deux fois : déjà réglée sur la facture précédente.');
+                foreach ($invoice->getPayments() as $refundable) {
+                    $this->refunder->refund($refundable);
+                }
+            }
         }
     }
 
     private function purge(): void
     {
         $connection = $this->entityManager->getConnection();
-        $connection->executeStatement('TRUNCATE api_token, payment, invoice, ride, "user", customer, driver, messenger_messages RESTART IDENTITY CASCADE');
+        $connection->executeStatement('TRUNCATE api_token, payment, credit_note, invoice, ride, "user", customer, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
         $this->entityManager->clear();
     }
 
-    private function book(Customer $customer, string $from, string $to, string $when, float $km, bool $airport, int $passengers): Ride
+    private function book(Customer $customer, string $from, string $to, string $when, float $km, bool $airport, int $passengers, VehicleCategory $category): Ride
     {
         $booking = new RideBooking();
         $booking->customer = $customer;
@@ -191,6 +212,7 @@ final readonly class LoadDemoDataCommand
         $booking->distanceKm = $km;
         $booking->toAirport = $airport;
         $booking->passengers = $passengers;
+        $booking->vehicleCategory = $category;
 
         return $this->booker->book($booking);
     }
@@ -213,22 +235,32 @@ final readonly class LoadDemoDataCommand
     }
 
     /**
-     * @param array{string, string, string, string, string, string, string, bool} $data
+     * @param array{string, string, string, string, string, array{string, string, VehicleCategory}, bool} $data
      */
     private function driver(array $data): Driver
     {
         $driver = new Driver();
-        [$first, $last, $email, $phone, $card, $vehicle, $plate, $active] = $data;
+        [$first, $last, $email, $phone, $card, $vehicle, $active] = $data;
         $driver->setFirstName($first);
         $driver->setLastName($last);
         $driver->setEmail($email);
         $driver->setPhone($phone);
         $driver->setVtcCardNumber($card);
-        $driver->setVehicleModel($vehicle);
-        $driver->setLicensePlate($plate);
+        $driver->setVehicle($this->vehicle(...$vehicle));
         $driver->setActive($active);
         $this->entityManager->persist($driver);
 
         return $driver;
+    }
+
+    private function vehicle(string $model, string $plate, VehicleCategory $category): Vehicle
+    {
+        $vehicle = new Vehicle();
+        $vehicle->setModel($model);
+        $vehicle->setLicensePlate($plate);
+        $vehicle->setCategory($category);
+        $this->entityManager->persist($vehicle);
+
+        return $vehicle;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Billing;
 
 use App\Billing\InvoiceNumberGenerator;
+use App\Repository\CreditNoteRepository;
 use App\Repository\InvoiceRepository;
 use PHPUnit\Framework\TestCase;
 
@@ -12,23 +13,33 @@ final class InvoiceNumberGeneratorTest extends TestCase
 {
     public function testFirstNumberOfTheYear(): void
     {
-        $generator = new InvoiceNumberGenerator($this->repositoryReturning(null));
+        $generator = $this->generator(lastInvoice: null);
 
         self::assertSame('F-2027-00001', $generator->next(new \DateTimeImmutable('2027-01-01')));
     }
 
     public function testIncrementsLastNumber(): void
     {
-        $generator = new InvoiceNumberGenerator($this->repositoryReturning('F-2026-00041'));
+        $generator = $this->generator(lastInvoice: 'F-2026-00041');
 
         self::assertSame('F-2026-00042', $generator->next(new \DateTimeImmutable('2026-12-24')));
     }
 
-    private function repositoryReturning(?string $lastNumber): InvoiceRepository
+    public function testCreditNotesHaveTheirOwnSequence(): void
     {
-        $repository = $this->createStub(InvoiceRepository::class);
-        $repository->method('lastNumberForYear')->willReturn($lastNumber);
+        $generator = $this->generator(lastInvoice: 'F-2026-00041', lastCreditNote: 'A-2026-00002');
 
-        return $repository;
+        self::assertSame('A-2026-00003', $generator->nextCreditNote(new \DateTimeImmutable('2026-12-24')));
+        self::assertSame('A-2027-00001', $this->generator(lastInvoice: null)->nextCreditNote(new \DateTimeImmutable('2027-01-01')));
+    }
+
+    private function generator(?string $lastInvoice, ?string $lastCreditNote = null): InvoiceNumberGenerator
+    {
+        $invoices = $this->createStub(InvoiceRepository::class);
+        $invoices->method('lastNumberForYear')->willReturn($lastInvoice);
+        $creditNotes = $this->createStub(CreditNoteRepository::class);
+        $creditNotes->method('lastNumberForYear')->willReturn($lastCreditNote);
+
+        return new InvoiceNumberGenerator($invoices, $creditNotes);
     }
 }

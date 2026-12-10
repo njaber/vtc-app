@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 
 export default class extends Controller {
-    static targets = ['distance', 'airport', 'output'];
+    static targets = ['distance', 'airport', 'category', 'output'];
     static values = { url: String };
 
     connect() {
@@ -30,6 +30,9 @@ export default class extends Controller {
         this.abort = new AbortController();
 
         const params = new URLSearchParams({ distanceKm: distance, airport: this.airportTarget.checked ? '1' : '0' });
+        if (this.hasCategoryTarget) {
+            params.set('category', this.categoryTarget.value);
+        }
 
         try {
             const response = await fetch(`${this.urlValue}?${params}`, {

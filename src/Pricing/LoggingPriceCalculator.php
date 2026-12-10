@@ -23,9 +23,10 @@ final readonly class LoggingPriceCalculator implements PriceCalculator
     {
         $price = $this->inner->priceFor($trip);
 
-        $this->logger->info('Prix calculé : {price} pour {km} km (aéroport : {airport})', [
+        $this->logger->info('Prix calculé : {price} pour {km} km en {category} (aéroport : {airport})', [
             'price' => $price->format(),
             'km' => $trip->distanceKm,
+            'category' => $trip->category->label(),
             'airport' => $trip->toAirport ? 'oui' : 'non',
         ]);
 

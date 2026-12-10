@@ -17,7 +17,7 @@
             <dt>E-mail</dt><dd><a href="mailto:{{ driver.email }}">{{ driver.email }}</a></dd>
             <dt>Téléphone</dt><dd><a href="tel:{{ driver.phone|replace({' ': ''}) }}">{{ driver.phone }}</a></dd>
             <dt>Carte VTC</dt><dd class="mono">{{ driver.vtcCardNumber }}</dd>
-            <dt>Véhicule</dt><dd>{{ driver.vehicleModel }} · <span class="mono">{{ driver.licensePlate }}</span></dd>
+            <dt>Véhicule</dt><dd>{% if driver.vehicle %}{{ driver.vehicle.model }} · <span class="mono">{{ driver.vehicle.licensePlate }}</span> · {{ driver.vehicle.category.label }}{% else %}<span class="muted">Aucun</span>{% endif %}</dd>
         </dl>
     </section>
 

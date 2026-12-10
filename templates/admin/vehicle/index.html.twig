@@ -1,0 +1,41 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Véhicules{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Véhicules</h1>
+        <a class="btn btn--primary" href="{{ path('vehicle_new') }}">Nouveau véhicule</a>
+    </header>
+
+    <div class="card">
+        {% if vehicles is empty %}
+            <p class="empty">Aucun véhicule.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Modèle</th><th>Immatriculation</th><th>Gamme</th><th class="num">Places</th><th>Chauffeur</th><th></th></tr></thead>
+                    <tbody>
+                        {% for row in vehicles %}
+                            {% set vehicle = row.vehicle %}
+                            <tr>
+                                <td>{{ vehicle.model }}</td>
+                                <td class="mono">{{ vehicle.licensePlate }}</td>
+                                <td>{{ vehicle.category.label }}</td>
+                                <td class="num">{{ vehicle.category.seats }}</td>
+                                <td>
+                                    {% if row.driver %}
+                                        <a href="{{ path('driver_show', {id: row.driver.id}) }}">{{ row.driver.fullName }}</a>
+                                    {% else %}
+                                        <span class="muted">Libre</span>
+                                    {% endif %}
+                                </td>
+                                <td class="num"><a href="{{ path('vehicle_edit', {id: vehicle.id}) }}">Modifier</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

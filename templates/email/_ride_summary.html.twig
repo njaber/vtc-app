@@ -3,6 +3,7 @@
     <tr><td style="padding:6px 0;color:#6b7280;">Prise en charge</td><td style="padding:6px 0;">{{ ride.pickupAt|date('d/m/Y à H:i') }}</td></tr>
     <tr><td style="padding:6px 0;color:#6b7280;">Départ</td><td style="padding:6px 0;">{{ ride.pickupAddress }}</td></tr>
     <tr><td style="padding:6px 0;color:#6b7280;">Destination</td><td style="padding:6px 0;">{{ ride.dropoffAddress }}</td></tr>
+    <tr><td style="padding:6px 0;color:#6b7280;">Gamme</td><td style="padding:6px 0;">{{ ride.vehicleCategory.label }}</td></tr>
     <tr><td style="padding:6px 0;color:#6b7280;">Passagers</td><td style="padding:6px 0;">{{ ride.passengers }}</td></tr>
     {% if show_price ?? true %}
         <tr><td style="padding:6px 0;color:#6b7280;">Prix</td><td style="padding:6px 0;"><strong>{{ ride.price.format }}</strong></td></tr>

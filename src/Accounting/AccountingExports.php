@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Accounting;
 
+use App\Repository\CreditNoteRepository;
 use App\Repository\InvoiceRepository;
 use App\Repository\PaymentRepository;
 use App\Shared\Money;
@@ -17,6 +18,7 @@ final readonly class AccountingExports
 
     public function __construct(
         private InvoiceRepository $invoices,
+        private CreditNoteRepository $creditNotes,
         private PaymentRepository $payments,
     ) {
     }
@@ -26,7 +28,7 @@ final readonly class AccountingExports
      */
     public static function invoiceHeader(): array
     {
-        return ['Numéro', 'Date', 'Client', 'Société', 'E-mail', 'Désignation', 'Taux TVA', 'HT', 'TVA', 'TTC', 'Réglé', 'Reste dû'];
+        return ['Numéro', 'Date', 'Client', 'Société', 'E-mail', 'Désignation', 'Taux TVA', 'HT', 'TVA', 'TTC', 'Réglé', 'Reste dû', 'Pièce liée'];
     }
 
     /**
@@ -50,7 +52,29 @@ final readonly class AccountingExports
                 self::amount($total->subtract($excludingVat)),
                 self::amount($total),
                 self::amount(Money::fromCents($invoice['paidCents'])),
-                self::amount(Money::fromCents($invoice['totalCents'] - $invoice['paidCents'])),
+                self::amount(null === $invoice['creditNoteNumber'] ? Money::fromCents($invoice['totalCents'] - $invoice['paidCents']) : Money::zero()),
+                (string) $invoice['creditNoteNumber'],
+            ];
+        }
+
+        foreach ($this->creditNotes->iterateIssuedBetween($period->from, $period->until) as $creditNote) {
+            $total = Money::fromCents($creditNote['totalCents']);
+            $excludingVat = $total->excludingVat($creditNote['vatRate']);
+
+            yield [
+                $creditNote['number'],
+                $creditNote['issuedAt']->format('d/m/Y'),
+                $creditNote['billedName'],
+                (string) $creditNote['billedCompany'],
+                $creditNote['billedEmail'],
+                $creditNote['description'],
+                $creditNote['vatRate'].' %',
+                self::amount($excludingVat, negative: true),
+                self::amount($total->subtract($excludingVat), negative: true),
+                self::amount($total, negative: true),
+                '',
+                '',
+                $creditNote['invoiceNumber'],
             ];
         }
     }
@@ -78,6 +102,17 @@ final readonly class AccountingExports
                 self::amount(Money::fromCents($payment['amountCents'])),
             ];
         }
+
+        foreach ($this->payments->iterateRefundedBetween($period->from, $period->until) as $refund) {
+            yield [
+                (string) $refund['refundedAt']?->format('d/m/Y'),
+                $refund['number'],
+                $refund['billedName'],
+                \sprintf('Remboursement (%s)', mb_strtolower($refund['method']->label())),
+                (string) $refund['refundReference'],
+                self::amount(Money::fromCents($refund['amountCents']), negative: true),
+            ];
+        }
     }
 
     /**
@@ -96,15 +131,28 @@ final readonly class AccountingExports
         foreach ($this->invoices->iterateIssuedBetween($period->from, $period->until) as $invoice) {
             yield from self::journalLines($invoice['number'], $invoice['issuedAt'], $invoice['billedName'], Money::fromCents($invoice['totalCents']), $invoice['vatRate']);
         }
+
+        foreach ($this->creditNotes->iterateIssuedBetween($period->from, $period->until) as $creditNote) {
+            yield from self::journalLines($creditNote['number'], $creditNote['issuedAt'], $creditNote['billedName'], Money::fromCents($creditNote['totalCents']), $creditNote['vatRate'], creditNote: true);
+        }
     }
 
     /**
      * @return list<list<string>>
      */
-    public static function journalLines(string $number, \DateTimeImmutable $issuedAt, string $customer, Money $total, int $vatRate): array
+    public static function journalLines(string $number, \DateTimeImmutable $issuedAt, string $customer, Money $total, int $vatRate, bool $creditNote = false): array
     {
         $excludingVat = $total->excludingVat($vatRate);
-        $line = static fn (string $account, string $label, ?Money $debit, ?Money $credit) => [
+        $piece = $creditNote ? 'Avoir' : 'Facture';
+        $line = static fn (string $account, string $label, ?Money $debit, ?Money $credit) => $creditNote ? [
+            self::SALES_JOURNAL,
+            $issuedAt->format('d/m/Y'),
+            $number,
+            $account,
+            $label,
+            null === $credit ? '' : self::amount($credit),
+            null === $debit ? '' : self::amount($debit),
+        ] : [
             self::SALES_JOURNAL,
             $issuedAt->format('d/m/Y'),
             $number,
@@ -115,14 +163,14 @@ final readonly class AccountingExports
         ];
 
         return [
-            $line(self::CUSTOMERS_ACCOUNT, \sprintf('Facture %s %s', $number, $customer), $total, null),
-            $line(self::REVENUE_ACCOUNT, \sprintf('Facture %s prestation de transport', $number), null, $excludingVat),
-            $line(self::VAT_ACCOUNT, \sprintf('Facture %s TVA collectée %d %%', $number, $vatRate), null, $total->subtract($excludingVat)),
+            $line(self::CUSTOMERS_ACCOUNT, \sprintf('%s %s %s', $piece, $number, $customer), $total, null),
+            $line(self::REVENUE_ACCOUNT, \sprintf('%s %s prestation de transport', $piece, $number), null, $excludingVat),
+            $line(self::VAT_ACCOUNT, \sprintf('%s %s TVA collectée %d %%', $piece, $number, $vatRate), null, $total->subtract($excludingVat)),
         ];
     }
 
-    private static function amount(Money $money): string
+    private static function amount(Money $money, bool $negative = false): string
     {
-        return number_format($money->cents / 100, 2, ',', '');
+        return ($negative && $money->cents > 0 ? '-' : '').number_format($money->cents / 100, 2, ',', '');
     }
 }

@@ -1,0 +1,21 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    {% set invoice = creditNote.invoice %}
+    <p>Bonjour {{ invoice.ride.customer.firstName }},</p>
+    <p>Votre facture <strong>{{ invoice.number }}</strong> du {{ invoice.issuedAt|date('d/m/Y') }} est annulée par l'avoir <strong>{{ creditNote.number }}</strong>.</p>
+    <p style="color:#6b7280;">Motif : {{ creditNote.reason }}</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:16px 0;border-collapse:collapse;font-size:14px;">
+        <tr><td style="padding:6px 0;color:#6b7280;">Montant de l'avoir (TTC)</td><td style="padding:6px 0;text-align:right;"><strong>{{ creditNote.totalIncludingTax.format }}</strong></td></tr>
+        {% if invoice.amountPaid.cents > 0 %}
+            <tr><td style="padding:6px 0;color:#6b7280;">Remboursement des sommes réglées</td><td style="padding:6px 0;text-align:right;">{{ invoice.amountPaid.format }}</td></tr>
+        {% endif %}
+    </table>
+    {% if invoice.amountPaid.cents > 0 %}
+        <p>Les sommes réglées vous sont remboursées par le moyen de paiement d'origine ; un remboursement par carte apparaît sur votre relevé sous 5 à 10 jours.</p>
+    {% else %}
+        <p>Vous n'avez plus rien à régler pour cette facture.</p>
+    {% endif %}
+    <p>L'avoir est joint à cet e-mail au format PDF.</p>
+    {{ include('email/_button.html.twig', {url: url('account_invoice_show', {id: invoice.id}), label: 'Voir la facture en ligne'}) }}
+{% endblock %}

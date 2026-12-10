@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Billing\InvalidPayment;
 use App\Repository\PaymentRepository;
 use App\Shared\Money;
 use Doctrine\ORM\Mapping as ORM;
@@ -36,6 +37,12 @@ class Payment
     #[ORM\Column]
     private \DateTimeImmutable $recordedAt;
 
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $refundedAt = null;
+
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $refundReference = null;
+
     public function __construct(
         Invoice $invoice,
         Money $amount,
@@ -50,6 +57,31 @@ class Payment
         $this->paidAt = $paidAt;
         $this->reference = $reference;
         $this->recordedAt = $recordedAt;
+    }
+
+    public function refund(\DateTimeImmutable $at, ?string $reference): void
+    {
+        if (null !== $this->refundedAt || !$this->invoice->isCancelled()) {
+            throw InvalidPayment::notRefundable($this);
+        }
+
+        $this->refundedAt = $at;
+        $this->refundReference = $reference;
+    }
+
+    public function isRefunded(): bool
+    {
+        return null !== $this->refundedAt;
+    }
+
+    public function getRefundedAt(): ?\DateTimeImmutable
+    {
+        return $this->refundedAt;
+    }
+
+    public function getRefundReference(): ?string
+    {
+        return $this->refundReference;
     }
 
     public function getId(): ?int

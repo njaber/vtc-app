@@ -1,0 +1,25 @@
+framework:
+    workflows:
+        ride:
+            type: state_machine
+            audit_trail:
+                enabled: true
+            marking_store:
+                service: App\Booking\RideMarkingStore
+            supports:
+                - App\Entity\Ride
+            initial_marking: !php/enum App\Entity\RideStatus::Booked
+            places: 'App\Entity\RideStatus::*'
+            transitions:
+                assign:
+                    from: [!php/enum App\Entity\RideStatus::Booked, !php/enum App\Entity\RideStatus::Assigned]
+                    to: !php/enum App\Entity\RideStatus::Assigned
+                start:
+                    from: !php/enum App\Entity\RideStatus::Assigned
+                    to: !php/enum App\Entity\RideStatus::InProgress
+                complete:
+                    from: !php/enum App\Entity\RideStatus::InProgress
+                    to: !php/enum App\Entity\RideStatus::Completed
+                cancel:
+                    from: [!php/enum App\Entity\RideStatus::Booked, !php/enum App\Entity\RideStatus::Assigned]
+                    to: !php/enum App\Entity\RideStatus::Cancelled

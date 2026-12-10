@@ -127,6 +127,7 @@ final class RideController extends AbstractController
     {
         return $this->createForm(AssignDriverType::class, ['driver' => $ride->getDriver()], [
             'action' => $this->generateUrl('ride_assign', ['id' => $ride->getId()]),
+            'category' => $ride->getVehicleCategory(),
         ]);
     }
 }

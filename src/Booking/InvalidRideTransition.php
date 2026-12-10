@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Booking;
 
 use App\Entity\RideStatus;
+use App\Entity\VehicleCategory;
 
 final class InvalidRideTransition extends \DomainException
 {
@@ -16,6 +17,16 @@ final class InvalidRideTransition extends \DomainException
     public static function inactiveDriver(): self
     {
         return new self('Ce chauffeur est inactif.');
+    }
+
+    public static function driverWithoutVehicle(): self
+    {
+        return new self('Ce chauffeur n\'a pas de véhicule.');
+    }
+
+    public static function vehicleMismatch(VehicleCategory $expected): self
+    {
+        return new self(\sprintf('Cette course demande un véhicule de gamme « %s ».', $expected->label()));
     }
 
     public static function driverUnavailable(): self

@@ -11,6 +11,7 @@ use App\Booking\RideBooker;
 use App\Booking\RideBooking;
 use App\Booking\RideWorkflow;
 use App\Controller\AppliesRideTransitions;
+use App\Entity\CreditNote;
 use App\Entity\Customer;
 use App\Entity\Invoice;
 use App\Entity\Ride;
@@ -25,6 +26,7 @@ use App\Security\InvoiceVoter;
 use App\Security\RideVoter;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -145,6 +147,16 @@ final class AccountController extends AbstractController
         return new Response($pdf->render($invoice), Response::HTTP_OK, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $pdf->filename($invoice)),
+        ]);
+    }
+
+    #[Route('/avoirs/{id}/pdf', name: 'account_credit_note_pdf', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
+    #[IsGranted(InvoiceVoter::VIEW, new Expression('args["creditNote"].getInvoice()'))]
+    public function creditNotePdf(CreditNote $creditNote, InvoicePdf $pdf): Response
+    {
+        return new Response($pdf->renderCreditNote($creditNote), Response::HTTP_OK, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $pdf->creditNoteFilename($creditNote)),
         ]);
     }
 

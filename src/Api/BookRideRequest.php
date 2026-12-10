@@ -6,6 +6,7 @@ namespace App\Api;
 
 use App\Booking\RideBooking;
 use App\Entity\Customer;
+use App\Entity\VehicleCategory;
 use App\Geo\Itinerary;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -24,7 +25,9 @@ final readonly class BookRideRequest
         #[Assert\LessThanOrEqual(1000)]
         public ?float $distanceKm = null,
         public ?bool $toAirport = null,
-        #[Assert\Range(min: 1, max: 8)]
+        public VehicleCategory $vehicleCategory = VehicleCategory::Standard,
+        #[Assert\Positive]
+        #[Assert\Expression('value <= this.vehicleCategory.seats()', message: 'Trop de passagers pour cette gamme de véhicule (berline : 4 places, van : 7).')]
         public int $passengers = 1,
         #[Assert\Length(max: 2000)]
         public ?string $notes = null,
@@ -40,6 +43,7 @@ final readonly class BookRideRequest
         $booking->pickupAt = $this->pickupAt;
         $booking->distanceKm = $this->distanceKm ?? $itinerary?->distanceKm;
         $booking->toAirport = $this->toAirport ?? $itinerary?->toAirport() ?? false;
+        $booking->vehicleCategory = $this->vehicleCategory;
         $booking->passengers = $this->passengers;
         $booking->notes = $this->notes;
 

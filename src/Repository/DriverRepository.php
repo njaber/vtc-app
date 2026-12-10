@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\Driver;
 use App\Entity\Ride;
 use App\Entity\RideStatus;
+use App\Entity\VehicleCategory;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
@@ -34,10 +35,14 @@ class DriverRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    public function activeQueryBuilder(): QueryBuilder
+    public function activeQueryBuilder(VehicleCategory $category): QueryBuilder
     {
         return $this->createQueryBuilder('d')
+            ->addSelect('v')
+            ->join('d.vehicle', 'v')
             ->andWhere('d.active = true')
+            ->andWhere('v.category = :category')
+            ->setParameter('category', $category)
             ->orderBy('d.lastName');
     }
 

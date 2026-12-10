@@ -28,7 +28,7 @@ final readonly class RideBooker
             throw new \InvalidArgumentException('Réservation incomplète.');
         }
 
-        $trip = new Trip($booking->distanceKm, $booking->toAirport);
+        $trip = new Trip($booking->distanceKm, $booking->toAirport, $booking->vehicleCategory);
 
         $ride = new Ride(
             customer: $booking->customer,

@@ -12,7 +12,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: DriverRepository::class)]
 #[UniqueEntity('email', message: 'Un chauffeur utilise déjà cette adresse e-mail.')]
 #[UniqueEntity('vtcCardNumber', message: 'Cette carte VTC est déjà enregistrée.')]
-#[UniqueEntity('licensePlate', message: 'Cette immatriculation est déjà enregistrée.')]
+#[UniqueEntity('vehicle', message: 'Ce véhicule est déjà attribué à un autre chauffeur.')]
 class Driver
 {
     #[ORM\Id]
@@ -45,15 +45,9 @@ class Driver
     #[Assert\Length(max: 30)]
     private ?string $vtcCardNumber = null;
 
-    #[ORM\Column(length: 100)]
-    #[Assert\NotBlank]
-    #[Assert\Length(max: 100)]
-    private ?string $vehicleModel = null;
-
-    #[ORM\Column(length: 15, unique: true)]
-    #[Assert\NotBlank]
-    #[Assert\Regex('/^[A-Z]{2}-\d{3}-[A-Z]{2}$/', message: 'Format attendu : AB-123-CD.')]
-    private ?string $licensePlate = null;
+    #[ORM\OneToOne]
+    #[ORM\JoinColumn(unique: true, onDelete: 'SET NULL')]
+    private ?Vehicle $vehicle = null;
 
     #[ORM\Column(options: ['default' => true])]
     private bool $active = true;
@@ -118,24 +112,14 @@ class Driver
         $this->vtcCardNumber = $vtcCardNumber;
     }
 
-    public function getVehicleModel(): ?string
+    public function getVehicle(): ?Vehicle
     {
-        return $this->vehicleModel;
+        return $this->vehicle;
     }
 
-    public function setVehicleModel(?string $vehicleModel): void
+    public function setVehicle(?Vehicle $vehicle): void
     {
-        $this->vehicleModel = $vehicleModel;
-    }
-
-    public function getLicensePlate(): ?string
-    {
-        return $this->licensePlate;
-    }
-
-    public function setLicensePlate(?string $licensePlate): void
-    {
-        $this->licensePlate = null === $licensePlate ? null : mb_strtoupper(trim($licensePlate));
+        $this->vehicle = $vehicle;
     }
 
     public function isActive(): bool
@@ -150,6 +134,6 @@ class Driver
 
     public function __toString(): string
     {
-        return \sprintf('%s — %s (%s)', $this->getFullName(), $this->vehicleModel, $this->licensePlate);
+        return null === $this->vehicle ? $this->getFullName() : \sprintf('%s — %s', $this->getFullName(), $this->vehicle);
     }
 }

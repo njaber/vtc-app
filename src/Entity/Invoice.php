@@ -60,6 +60,10 @@ class Invoice
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastReminderAt = null;
 
+    #[ORM\OneToOne(inversedBy: 'invoice', cascade: ['persist'])]
+    #[ORM\JoinColumn(unique: true)]
+    private ?CreditNote $creditNote = null;
+
     /** @var Collection<int, Payment> */
     #[ORM\OneToMany(targetEntity: Payment::class, mappedBy: 'invoice', cascade: ['persist'])]
     #[ORM\OrderBy(['paidAt' => 'ASC', 'id' => 'ASC'])]
@@ -102,6 +106,9 @@ class Invoice
         ?string $reference,
         \DateTimeImmutable $recordedAt,
     ): Payment {
+        if (null !== $this->creditNote) {
+            throw InvalidPayment::invoiceCancelled($this->creditNote);
+        }
         if (0 === $amount->cents) {
             throw InvalidPayment::notPositive();
         }
@@ -114,6 +121,41 @@ class Invoice
         $this->paidCents += $amount->cents;
 
         return $payment;
+    }
+
+    public function cancel(string $creditNoteNumber, string $reason, \DateTimeImmutable $at): CreditNote
+    {
+        if (null !== $this->creditNote) {
+            throw new \DomainException(\sprintf('La facture %s est déjà annulée par l\'avoir %s.', $this->number, $this->creditNote->getNumber()));
+        }
+
+        return $this->creditNote = new CreditNote($creditNoteNumber, $this, $reason, $at);
+    }
+
+    public function getCreditNote(): ?CreditNote
+    {
+        return $this->creditNote;
+    }
+
+    public function isCancelled(): bool
+    {
+        return null !== $this->creditNote;
+    }
+
+    public function getAmountToRefund(): Money
+    {
+        $toRefund = Money::zero();
+        if (null === $this->creditNote) {
+            return $toRefund;
+        }
+
+        foreach ($this->payments as $payment) {
+            if (!$payment->isRefunded()) {
+                $toRefund = $toRefund->add($payment->getAmount());
+            }
+        }
+
+        return $toRefund;
     }
 
     public function getId(): ?int
@@ -183,12 +225,16 @@ class Invoice
 
     public function getBalance(): Money
     {
+        if (null !== $this->creditNote) {
+            return Money::zero();
+        }
+
         return $this->getTotalIncludingTax()->subtract($this->getAmountPaid());
     }
 
     public function isDueForReminder(\DateTimeImmutable $now): bool
     {
-        if ($this->paidCents >= $this->totalCents || $this->reminderCount >= self::MAX_REMINDERS) {
+        if (null !== $this->creditNote || $this->paidCents >= $this->totalCents || $this->reminderCount >= self::MAX_REMINDERS) {
             return false;
         }
 
@@ -220,6 +266,7 @@ class Invoice
     public function getPaymentStatus(): InvoicePaymentStatus
     {
         return match (true) {
+            null !== $this->creditNote => InvoicePaymentStatus::Cancelled,
             0 === $this->paidCents => InvoicePaymentStatus::Unpaid,
             $this->paidCents < $this->totalCents => InvoicePaymentStatus::PartiallyPaid,
             default => InvoicePaymentStatus::Paid,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notification;
 
+use App\Billing\Event\CreditNoteIssued;
 use App\Billing\Event\InvoiceIssued;
 use App\Billing\Event\InvoiceReminderDue;
 use App\Booking\Event\RideAssigned;
@@ -14,6 +15,7 @@ use App\Entity\Ride;
 use App\Notification\Message\AccountEmailType;
 use App\Notification\Message\RideNotificationType;
 use App\Notification\Message\SendAccountEmail;
+use App\Notification\Message\SendCreditNote;
 use App\Notification\Message\SendInvoice;
 use App\Notification\Message\SendRideNotification;
 use App\Security\Event\CustomerRegistered;
@@ -49,6 +51,12 @@ final readonly class QueueNotifications
     public function onInvoiceIssued(InvoiceIssued $event): void
     {
         $this->bus->dispatch(new SendInvoice((int) $event->invoice->getId()));
+    }
+
+    #[AsEventListener]
+    public function onCreditNoteIssued(CreditNoteIssued $event): void
+    {
+        $this->bus->dispatch(new SendCreditNote((int) $event->creditNote->getId()));
     }
 
     #[AsEventListener]

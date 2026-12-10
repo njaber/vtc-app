@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Booking;
 
 use App\Entity\Customer;
+use App\Entity\VehicleCategory;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final class RideBooking
@@ -31,7 +32,11 @@ final class RideBooking
 
     public bool $toAirport = false;
 
-    #[Assert\Range(min: 1, max: 8)]
+    #[Assert\NotNull]
+    public VehicleCategory $vehicleCategory = VehicleCategory::Standard;
+
+    #[Assert\Positive]
+    #[Assert\Expression('value <= this.vehicleCategory.seats()', message: 'Trop de passagers pour cette gamme de véhicule (berline : 4 places, van : 7).')]
     public int $passengers = 1;
 
     #[Assert\Length(max: 2000)]
