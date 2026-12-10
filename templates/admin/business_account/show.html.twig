@@ -1,0 +1,77 @@
+{% extends 'admin/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}{{ account.name }}{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>{{ account.name }}</h1>
+        <div class="actions">
+            {% if uninvoiced is not empty %}
+                {{ ui.post_button(path('business_account_invoice', {id: account.id}), 'Facturer maintenant', 'business-invoice', 'btn btn--primary', 'Émettre dès maintenant une facture pour les ' ~ uninvoiced|length ~ ' course(s) non facturée(s) ?') }}
+            {% endif %}
+            <a class="btn" href="{{ path('business_account_edit', {id: account.id}) }}">Modifier</a>
+        </div>
+    </header>
+
+    <div class="grid-2 grid-2--top">
+        <section class="card">
+            <h2>Facturation</h2>
+            <dl class="details">
+                <dt>E-mail</dt><dd><a href="mailto:{{ account.billingEmail }}">{{ account.billingEmail }}</a></dd>
+                <dt>Adresse</dt><dd>{{ account.billingAddress|nl2br }}</dd>
+                <dt>SIRET</dt><dd class="mono">{{ account.siret ?? '—' }}</dd>
+                <dt>TVA</dt><dd class="mono">{{ account.vatNumber ?? '—' }}</dd>
+                <dt>Délai de paiement</dt><dd>{{ account.paymentTermDays }} jours</dd>
+            </dl>
+        </section>
+
+        <section class="card">
+            <h2>Collaborateurs</h2>
+            {% if members is empty %}
+                <p class="muted">Aucun client rattaché. Rattachez un client depuis sa fiche.</p>
+            {% else %}
+                <ul class="plain-list">
+                    {% for customer in members %}
+                        <li><a href="{{ path('customer_show', {id: customer.id}) }}">{{ customer.fullName }}</a> <span class="muted">· {{ customer.email }}</span></li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    </div>
+
+    <section class="card">
+        <h2>Courses à facturer</h2>
+        {% if uninvoiced is empty %}
+            <p class="muted">Aucune course terminée en attente de facturation.</p>
+        {% else %}
+            {{ ui.ride_table(uninvoiced) }}
+            <p>Total à facturer : <strong>{{ uninvoicedTotal.format }}</strong></p>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>Factures</h2>
+        {% if invoices is empty %}
+            <p class="muted">Aucune facture pour le moment.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Numéro</th><th>Date</th><th>Échéance</th><th>Désignation</th><th>Paiement</th><th class="num">TTC</th></tr></thead>
+                    <tbody>
+                        {% for invoice in invoices %}
+                            <tr>
+                                <td class="mono"><a href="{{ path('invoice_show', {id: invoice.id}) }}">{{ invoice.number }}</a></td>
+                                <td class="nowrap">{{ invoice.issuedAt|date('d/m/Y') }}</td>
+                                <td class="nowrap">{{ invoice.dueAt|date('d/m/Y') }}</td>
+                                <td>{{ invoice.description }}</td>
+                                <td>{{ ui.payment_status(invoice.paymentStatus) }}</td>
+                                <td class="num nowrap">{{ invoice.totalIncludingTax.format }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

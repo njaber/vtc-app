@@ -34,7 +34,7 @@ final class RemindersTest extends TestCase
 
     public function testInvoiceIsRemindedEveryFifteenDaysAtMostThreeTimes(): void
     {
-        $invoice = new Invoice('F-2026-00001', RideFactory::completedRide(), 10, new \DateTimeImmutable('2026-01-01'));
+        $invoice = Invoice::forRide('F-2026-00001', RideFactory::completedRide(), 10, new \DateTimeImmutable('2026-01-01'));
 
         self::assertFalse($invoice->isDueForReminder(new \DateTimeImmutable('2026-01-15')));
 
@@ -49,7 +49,7 @@ final class RemindersTest extends TestCase
 
     public function testPaidInvoiceIsNotReminded(): void
     {
-        $invoice = new Invoice('F-2026-00001', RideFactory::completedRide(2200), 10, new \DateTimeImmutable('2026-01-01'));
+        $invoice = Invoice::forRide('F-2026-00001', RideFactory::completedRide(2200), 10, new \DateTimeImmutable('2026-01-01'));
         $invoice->recordPayment(Money::fromCents(2200), PaymentMethod::Card, new \DateTimeImmutable('2026-01-02'), null, new \DateTimeImmutable('2026-01-02'));
 
         self::assertFalse($invoice->isDueForReminder(new \DateTimeImmutable('2026-03-01')));

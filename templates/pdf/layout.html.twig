@@ -40,12 +40,14 @@
 
     <div class="billed">
         <p class="muted">Facturé à</p>
-        <p><strong>{{ document.billedName }}</strong>{% if document.billedCompany %}<br>{{ document.billedCompany }}{% endif %}<br>{{ document.billedEmail }}</p>
+        <p><strong>{{ document.billedName }}</strong>{% if document.billedCompany %}<br>{{ document.billedCompany }}{% endif %}{% if document.billedAddress ?? null %}<br>{{ document.billedAddress|nl2br }}{% endif %}<br>{{ document.billedEmail }}</p>
     </div>
 
     <table class="lines">
-        <thead><tr><th>Désignation</th><th class="right">Montant HT</th></tr></thead>
-        <tbody><tr><td>{{ document.description }}</td><td class="right">{{ block('sign') }}{{ document.totalExcludingTax.format }}</td></tr></tbody>
+        <thead><tr><th>Désignation</th><th class="right">Montant TTC</th></tr></thead>
+        <tbody>
+            {% block lines %}<tr><td>{{ document.description }}</td><td class="right">{{ block('sign') }}{{ document.totalIncludingTax.format }}</td></tr>{% endblock %}
+        </tbody>
     </table>
 
     <table class="totals">

@@ -1,4 +1,5 @@
 {% extends 'admin/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
 
 {% block title %}Statistiques{% endblock %}
 
@@ -40,7 +41,7 @@
         {% else %}
             <div class="table-wrap">
                 <table class="table">
-                    <thead><tr><th>Chauffeur</th><th class="num">Courses terminées</th><th class="num">Chiffre d'affaires TTC</th><th class="num">Panier moyen</th></tr></thead>
+                    <thead><tr><th>Chauffeur</th><th class="num">Courses terminées</th><th class="num">Chiffre d'affaires TTC</th><th class="num">Panier moyen</th><th class="num">Note moyenne</th></tr></thead>
                     <tbody>
                         {% for row in drivers %}
                             <tr>
@@ -48,6 +49,7 @@
                                 <td class="num">{{ row.rides }}</td>
                                 <td class="num">{{ row.revenue.format }}</td>
                                 <td class="num">{{ (row.revenue.cents / row.rides / 100)|number_format(2, ',', ' ') }} €</td>
+                                <td class="num">{{ row.rating is null ? '—' : ui.stars(row.rating) }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

@@ -1,0 +1,33 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Comptes entreprise{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Comptes entreprise</h1>
+        <a class="btn btn--primary" href="{{ path('business_account_new') }}">Nouveau compte</a>
+    </header>
+
+    <div class="card">
+        <p class="muted">Les courses des clients rattachés à un compte entreprise sont regroupées en une facture par mois, émise le 1<sup>er</sup> à 6 h pour le mois écoulé.</p>
+        {% if accounts is empty %}
+            <p class="empty">Aucun compte entreprise.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Raison sociale</th><th>E-mail de facturation</th><th>SIRET</th><th class="num">Délai</th></tr></thead>
+                    <tbody>
+                        {% for account in accounts %}
+                            <tr>
+                                <td><a href="{{ path('business_account_show', {id: account.id}) }}">{{ account.name }}</a></td>
+                                <td>{{ account.billingEmail }}</td>
+                                <td class="mono">{{ account.siret ?? '—' }}</td>
+                                <td class="num">{{ account.paymentTermDays }} j</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

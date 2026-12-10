@@ -18,6 +18,7 @@ use App\Notification\Message\SendAccountEmail;
 use App\Notification\Message\SendCreditNote;
 use App\Notification\Message\SendInvoice;
 use App\Notification\Message\SendRideNotification;
+use App\Rating\Event\RatingRequestDue;
 use App\Security\Event\CustomerRegistered;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -63,6 +64,12 @@ final readonly class QueueNotifications
     public function onRideReminderDue(RideReminderDue $event): void
     {
         $this->queue($event->ride, RideNotificationType::Reminder);
+    }
+
+    #[AsEventListener]
+    public function onRatingRequestDue(RatingRequestDue $event): void
+    {
+        $this->queue($event->ride, RideNotificationType::RatingRequest);
     }
 
     #[AsEventListener]

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Entity\ApiToken;
+use App\Entity\PromoCode;
 use App\Entity\Ride;
 use App\Entity\RideStatus;
 use App\Entity\User;
@@ -92,6 +93,32 @@ final class ApiTest extends AppWebTestCase
         self::assertSame('distanceKm', $this->value('[violations][2][propertyPath]'));
     }
 
+    public function testBookWithAPromoCode(): void
+    {
+        $promoCode = new PromoCode();
+        $promoCode->setCode('AEROPORT');
+        $promoCode->setDiscountCents(1000);
+        $this->entityManager()->persist($promoCode);
+        $this->entityManager()->flush();
+        $user = $this->customerUser();
+        $booking = [
+            'pickupAddress' => 'Gare de Lyon, Paris',
+            'dropoffAddress' => 'Aéroport Paris-Orly',
+            'pickupAt' => new \DateTimeImmutable('+3 days')->format(\DATE_ATOM),
+            'distanceKm' => 19,
+            'toAirport' => true,
+        ];
+
+        $this->api('POST', '/api/v1/courses', $user, $booking + ['promoCode' => 'FAUX']);
+        self::assertResponseStatusCodeSame(422);
+
+        $this->api('POST', '/api/v1/courses', $this->findOne(User::class, ['email' => $user->getEmail()]), $booking + ['promoCode' => 'aeroport']);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame(4500, $this->value('[price][cents]'));
+        self::assertSame(5500, $this->value('[listPrice][cents]'));
+        self::assertSame('AEROPORT', $this->value('[promoCode]'));
+    }
+
     public function testBookAVanForSixPassengers(): void
     {
         $user = $this->customerUser();
@@ -154,6 +181,31 @@ final class ApiTest extends AppWebTestCase
 
         $this->api('POST', '/api/v1/courses/'.$ride->getId().'/annulation', $user);
         self::assertResponseStatusCodeSame(409);
+    }
+
+    public function testRateACompletedRide(): void
+    {
+        $user = $this->customerUser();
+        $ride = $this->bookRide($user->getCustomer() ?? self::fail(), '+1 hour');
+
+        $this->api('POST', '/api/v1/courses/'.$ride->getId().'/note', $user, ['stars' => 5]);
+        self::assertResponseStatusCodeSame(409);
+
+        $user = $this->findOne(User::class, ['email' => $user->getEmail()]);
+        $ride = $this->findOne(Ride::class, ['id' => $ride->getId()]);
+        $this->workflow()->assign($ride, $this->createDriver());
+        $this->workflow()->start($ride);
+        $this->workflow()->complete($ride);
+
+        $this->api('POST', '/api/v1/courses/'.$ride->getId().'/note', $user, ['stars' => 9]);
+        self::assertResponseStatusCodeSame(422);
+
+        $user = $this->findOne(User::class, ['email' => $user->getEmail()]);
+        $this->api('POST', '/api/v1/courses/'.$ride->getId().'/note', $user, ['stars' => 5, 'comment' => 'Parfait']);
+        self::assertResponseIsSuccessful();
+        self::assertSame(5, $this->value('[rating][stars]'));
+        self::assertSame('Parfait', $this->value('[rating][comment]'));
+        self::assertFalse($this->value('[ratable]'));
     }
 
     public function testCustomerManagesTokensFromAccount(): void

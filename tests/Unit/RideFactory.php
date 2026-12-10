@@ -7,6 +7,7 @@ namespace App\Tests\Unit;
 use App\Booking\RideMarkingStore;
 use App\Entity\Customer;
 use App\Entity\Driver;
+use App\Entity\PromoCode;
 use App\Entity\Ride;
 use App\Entity\RideStatus;
 use App\Entity\Vehicle;
@@ -48,7 +49,7 @@ final class RideFactory
         return $driver;
     }
 
-    public static function ride(int $priceCents = 2200, string $pickupAt = '2026-12-24 09:00', VehicleCategory $category = VehicleCategory::Standard): Ride
+    public static function ride(int $priceCents = 2200, string $pickupAt = '2026-12-24 09:00', VehicleCategory $category = VehicleCategory::Standard, ?PromoCode $promoCode = null): Ride
     {
         $ride = new Ride(
             customer: self::customer(),
@@ -58,6 +59,7 @@ final class RideFactory
             trip: new Trip(8.5, category: $category),
             price: Money::fromCents($priceCents),
             bookedAt: new \DateTimeImmutable('2026-12-20 10:00'),
+            promoCode: $promoCode,
         );
 
         new \ReflectionProperty(Ride::class, 'id')->setValue($ride, 42);
@@ -65,9 +67,9 @@ final class RideFactory
         return $ride;
     }
 
-    public static function completedRide(int $priceCents = 2200): Ride
+    public static function completedRide(int $priceCents = 2200, ?PromoCode $promoCode = null): Ride
     {
-        $ride = self::ride($priceCents);
+        $ride = self::ride($priceCents, promoCode: $promoCode);
         $stateMachine = self::stateMachine();
         $stateMachine->apply($ride, 'assign', [RideMarkingStore::DRIVER => self::driver()]);
         $stateMachine->apply($ride, 'start', [RideMarkingStore::AT => new \DateTimeImmutable('2026-12-24 09:05')]);

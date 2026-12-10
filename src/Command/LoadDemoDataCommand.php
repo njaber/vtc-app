@@ -5,19 +5,24 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Billing\CreditNoteIssuer;
+use App\Billing\MonthlyInvoicing;
 use App\Billing\PaymentData;
 use App\Billing\PaymentRecorder;
 use App\Billing\PaymentRefunder;
 use App\Booking\RideBooker;
 use App\Booking\RideBooking;
 use App\Booking\RideWorkflow;
+use App\Entity\BusinessAccount;
 use App\Entity\Customer;
 use App\Entity\Driver;
+use App\Entity\Invoice;
 use App\Entity\PaymentMethod;
+use App\Entity\PromoCode;
 use App\Entity\Ride;
 use App\Entity\User;
 use App\Entity\Vehicle;
 use App\Entity\VehicleCategory;
+use App\Rating\RideRater;
 use App\Security\AccountProvisioner;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\Clock;
@@ -47,6 +52,8 @@ final readonly class LoadDemoDataCommand
         private PaymentRecorder $payments,
         private CreditNoteIssuer $creditNotes,
         private PaymentRefunder $refunder,
+        private MonthlyInvoicing $monthlyInvoicing,
+        private RideRater $rater,
         #[Autowire('%kernel.environment%')]
         private string $environment,
     ) {
@@ -79,6 +86,19 @@ final readonly class LoadDemoDataCommand
             ['Julie', 'Lefèvre', 'julie.lefevre@example.com', '07 56 78 90 12', null],
         ]);
 
+        $account = new BusinessAccount();
+        $account->setName('Bernard Conseil');
+        $account->setBillingEmail('comptabilite@bernard-conseil.example');
+        $account->setBillingAddress("18 rue de la Boétie\n75008 Paris");
+        $account->setSiret('812 345 678 00021');
+        $account->setVatNumber('FR40812345678');
+        $this->entityManager->persist($account);
+        $customers[1]->setBusinessAccount($account);
+
+        $this->promoCode('BIENVENUE10', 'Remise de bienvenue', percent: 10);
+        $this->promoCode('NOEL', 'Opération de fin d\'année', cents: 500, from: 'first day of this month', until: 'last day of next month', maxUses: 50);
+        $this->promoCode('ETE', 'Opération estivale (terminée)', percent: 15, from: 'first day of -6 months', until: 'last day of -4 months');
+
         $drivers = array_map($this->driver(...), [
             ['Nicolas', 'Robert', 'nicolas.robert@example.com', '06 11 22 33 44', 'VTC-075-1001', ['Toyota Prius+', 'GA-101-AB', VehicleCategory::Standard], true],
             ['Amina', 'Diallo', 'amina.diallo@example.com', '06 22 33 44 55', 'VTC-077-1002', ['Mercedes Classe E', 'GB-202-CD', VehicleCategory::Business], true],
@@ -97,17 +117,19 @@ final readonly class LoadDemoDataCommand
         Clock::set(new NativeClock());
 
         $trips = [
-            [0, '12 rue de Rivoli, Paris', 'Aéroport Paris-Charles de Gaulle', '+1 day 06:30', 34.0, true, 2, VehicleCategory::Standard],
+            [0, '12 rue de Rivoli, Paris', 'Aéroport Paris-Charles de Gaulle', '+1 day 06:30', 34.0, true, 2, VehicleCategory::Standard, 'NOEL'],
             [1, 'Gare de Lyon, Paris', '45 avenue de la République, Montreuil', '+1 day 09:00', 8.5, false, 1, VehicleCategory::Business],
             [2, '3 place de la Bastille, Paris', 'Aéroport Paris-Orly', '+2 days 14:15', 19.0, true, 6, VehicleCategory::Van],
             [3, 'Place de l\'Hôtel de Ville, Meaux', 'La Défense, Puteaux', '+3 days 08:00', 52.3, false, 1, VehicleCategory::Business],
             [4, '10 rue du Commerce, Melun', 'Gare de Marne-la-Vallée Chessy', '+4 days 17:45', 41.7, false, 4, VehicleCategory::Standard],
             [0, 'Gare Montparnasse, Paris', '8 rue Oberkampf, Paris', '+1 hour', 5.2, false, 1, VehicleCategory::Business],
+            [0, 'Gare de l\'Est, Paris', 'Stade de France, Saint-Denis', '+20 minutes', 9.8, false, 3, VehicleCategory::Standard],
         ];
 
         $rides = [];
-        foreach ($trips as [$c, $from, $to, $when, $km, $airport, $pax, $category]) {
-            $rides[] = $this->book($customers[$c], $from, $to, $when, $km, $airport, $pax, $category);
+        foreach ($trips as $trip) {
+            [$c, $from, $to, $when, $km, $airport, $pax, $category] = $trip;
+            $rides[] = $this->book($customers[$c], $from, $to, $when, $km, $airport, $pax, $category, $trip[8] ?? null);
         }
 
         $this->workflow->assign($rides[0], $drivers[0]);
@@ -116,6 +138,8 @@ final readonly class LoadDemoDataCommand
         $this->workflow->start($rides[5]);
         $this->workflow->complete($rides[5]);
         $this->workflow->cancel($rides[4]);
+        $this->workflow->assign($rides[6], $drivers[0]);
+        $this->workflow->start($rides[6]);
 
         $io->success('Données de démonstration chargées.');
         $io->table(['Profil', 'E-mail', 'Mot de passe'], [
@@ -148,17 +172,24 @@ final readonly class LoadDemoDataCommand
         $methods = [PaymentMethod::Card, PaymentMethod::Card, PaymentMethod::Transfer, PaymentMethod::Cash];
         $today = new \DateTimeImmutable('today');
 
+        $comments = [null, null, 'Chauffeur ponctuel et très aimable.', 'Voiture impeccable, conduite souple.', 'Parfait, merci !', 'Un peu de retard mais trajet agréable.'];
         $cancelled = null;
+        $month = null;
 
         mt_srand(77);
         for ($daysAgo = 175; $daysAgo >= 2; $daysAgo -= mt_rand(3, 9)) {
             [$from, $to, $km, $airport] = $routes[mt_rand(0, \count($routes) - 1)];
             $pickupAt = $today->modify(\sprintf('-%d days %02d:%02d', $daysAgo, mt_rand(6, 21), 15 * mt_rand(0, 3)));
 
+            if (null !== $month && $pickupAt->format('Y-m') !== $month) {
+                $this->issueMonthlyInvoices($pickupAt->modify('first day of this month 06:00'), $today);
+            }
+            $month = $pickupAt->format('Y-m');
+
             Clock::set(new MockClock($pickupAt->modify('-2 days')));
             $driver = $drivers[mt_rand(0, \count($drivers) - 1)];
             $category = $driver->getVehicle()?->getCategory() ?? VehicleCategory::Standard;
-            $ride = $this->book($customers[mt_rand(0, \count($customers) - 1)], $from, $to, $pickupAt->format('Y-m-d H:i'), $km, $airport, mt_rand(1, $category->seats() - 1), $category);
+            $ride = $this->book($customers[mt_rand(0, \count($customers) - 1)], $from, $to, $pickupAt->format('Y-m-d H:i'), $km, $airport, mt_rand(1, $category->seats() - 1), $category, 0 === mt_rand(0, 4) ? 'BIENVENUE10' : null);
             $this->workflow->assign($ride, $driver);
 
             Clock::set(new MockClock($pickupAt));
@@ -166,6 +197,11 @@ final readonly class LoadDemoDataCommand
             Clock::set(new MockClock($pickupAt->modify(\sprintf('+%d minutes', (int) ($km * 2) + 10))));
             $this->workflow->complete($ride);
             $this->entityManager->refresh($ride);
+
+            if (mt_rand(0, 9) < 6) {
+                Clock::set(new MockClock($pickupAt->modify('+1 day 09:00')));
+                $this->rater->rate($ride, [5, 5, 5, 4, 4, 3][mt_rand(0, 5)], $comments[mt_rand(0, \count($comments) - 1)]);
+            }
 
             $invoice = $ride->getInvoice();
             if (null === $invoice || ($daysAgo < 20 && 0 === mt_rand(0, 2))) {
@@ -195,14 +231,51 @@ final readonly class LoadDemoDataCommand
         }
     }
 
+    private function issueMonthlyInvoices(\DateTimeImmutable $at, \DateTimeImmutable $today): void
+    {
+        Clock::set(new MockClock($at));
+        foreach ($this->monthlyInvoicing->issueForPastMonths() as $invoice) {
+            $this->payBusinessInvoice($invoice, $today);
+        }
+    }
+
+    private function payBusinessInvoice(Invoice $invoice, \DateTimeImmutable $today): void
+    {
+        $paidAt = $invoice->getIssuedAt()->modify('+26 days')->setTime(0, 0);
+        if ($paidAt > $today) {
+            return;
+        }
+
+        Clock::set(new MockClock($paidAt->setTime(11, 0)));
+        $payment = new PaymentData();
+        $payment->amountCents = $invoice->getBalance()->cents;
+        $payment->method = PaymentMethod::Transfer;
+        $payment->paidAt = $paidAt;
+        $payment->reference = 'VIR BERNARD CONSEIL '.$invoice->getNumber();
+        $this->payments->record($invoice, $payment);
+    }
+
+    private function promoCode(string $code, string $description, ?int $percent = null, ?int $cents = null, ?string $from = null, ?string $until = null, ?int $maxUses = null): void
+    {
+        $promoCode = new PromoCode();
+        $promoCode->setCode($code);
+        $promoCode->setDescription($description);
+        $promoCode->setDiscountPercent($percent);
+        $promoCode->setDiscountCents($cents);
+        $promoCode->setValidFrom(null === $from ? null : new \DateTimeImmutable($from)->setTime(0, 0));
+        $promoCode->setValidUntil(null === $until ? null : new \DateTimeImmutable($until)->setTime(0, 0));
+        $promoCode->setMaxUses($maxUses);
+        $this->entityManager->persist($promoCode);
+    }
+
     private function purge(): void
     {
         $connection = $this->entityManager->getConnection();
-        $connection->executeStatement('TRUNCATE api_token, payment, credit_note, invoice, ride, "user", customer, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
+        $connection->executeStatement('TRUNCATE api_token, payment, promo_code, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
         $this->entityManager->clear();
     }
 
-    private function book(Customer $customer, string $from, string $to, string $when, float $km, bool $airport, int $passengers, VehicleCategory $category): Ride
+    private function book(Customer $customer, string $from, string $to, string $when, float $km, bool $airport, int $passengers, VehicleCategory $category, ?string $promoCode = null): Ride
     {
         $booking = new RideBooking();
         $booking->customer = $customer;
@@ -213,6 +286,7 @@ final readonly class LoadDemoDataCommand
         $booking->toAirport = $airport;
         $booking->passengers = $passengers;
         $booking->vehicleCategory = $category;
+        $booking->promoCode = $promoCode;
 
         return $this->booker->book($booking);
     }

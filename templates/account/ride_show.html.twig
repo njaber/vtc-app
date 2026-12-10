@@ -17,6 +17,8 @@
         </div>
     </header>
 
+    {{ include('tracking/_map.html.twig') }}
+
     <div class="grid-2 grid-2--top">
         <section class="card">
             <h2>Trajet</h2>
@@ -27,6 +29,7 @@
                 <dt>Gamme</dt><dd>{{ ride.vehicleCategory.label }}</dd>
                 <dt>Passagers</dt><dd>{{ ride.passengers }}</dd>
                 <dt>Prix</dt><dd><strong>{{ ride.price.format }}</strong> {{ ride.toAirport ? '(forfait aéroport)' : '' }}</dd>
+                {% if ride.discount.cents > 0 %}<dt>Remise</dt><dd>{{ ride.promoCode.code }} : −{{ ride.discount.format }} <span class="muted">(prix catalogue {{ ride.listPrice.format }})</span></dd>{% endif %}
             </dl>
         </section>
 
@@ -45,6 +48,23 @@
             {% endif %}
         </section>
     </div>
+
+    {% if ride.rating %}
+        <section class="card" id="note">
+            <h2>Votre avis</h2>
+            <p>{{ ui.stars(ride.rating.stars) }} <span class="muted">le {{ ride.rating.ratedAt|date('d/m/Y') }}</span></p>
+            {% if ride.rating.comment %}<blockquote class="quote">{{ ride.rating.comment|nl2br }}</blockquote>{% endif %}
+        </section>
+    {% elseif is_granted('RIDE_RATE', ride) %}
+        <section class="card card--narrow" id="note">
+            <h2>Notez votre course</h2>
+            {{ form_start(ratingForm, {attr: {class: 'rating-form'}}) }}
+                {{ form_row(ratingForm.stars) }}
+                {{ form_row(ratingForm.comment) }}
+                <button class="btn btn--primary" type="submit">Envoyer mon avis</button>
+            {{ form_end(ratingForm) }}
+        </section>
+    {% endif %}
 {% endblock %}
 
 {% block realtime %}{{ turbo_stream_from('customers/' ~ ride.customer.id ~ '/rides', private: true) }}{% endblock %}

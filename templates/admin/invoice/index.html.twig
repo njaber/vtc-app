@@ -21,14 +21,14 @@
         {% else %}
             <div class="table-wrap">
                 <table class="table">
-                    <thead><tr><th>Numéro</th><th>Date</th><th>Client</th><th>Course</th><th>Paiement</th><th class="num">TTC</th><th class="num">Reste dû</th></tr></thead>
+                    <thead><tr><th>Numéro</th><th>Date</th><th>Client</th><th>Courses</th><th>Paiement</th><th class="num">TTC</th><th class="num">Reste dû</th></tr></thead>
                     <tbody>
                         {% for invoice in invoices %}
                             <tr>
                                 <td class="mono"><a href="{{ path('invoice_show', {id: invoice.id}) }}">{{ invoice.number }}</a></td>
                                 <td class="nowrap">{{ invoice.issuedAt|date('d/m/Y') }}</td>
                                 <td>{{ invoice.billedName }}{% if invoice.billedCompany %} <span class="muted">· {{ invoice.billedCompany }}</span>{% endif %}</td>
-                                <td><a href="{{ path('ride_show', {id: invoice.ride.id}) }}">{{ invoice.ride.reference }}</a></td>
+                                <td>{% if invoice.rides|length == 1 %}<a href="{{ path('ride_show', {id: invoice.rides.first.id}) }}">{{ invoice.rides.first.reference }}</a>{% else %}{{ invoice.rides|length }} courses{% endif %}</td>
                                 <td>{{ ui.payment_status(invoice.paymentStatus) }}</td>
                                 <td class="num nowrap"><strong>{{ invoice.totalIncludingTax.format }}</strong></td>
                                 <td class="num nowrap">{{ invoice.balance.format }}</td>

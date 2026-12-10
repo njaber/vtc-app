@@ -1,0 +1,7 @@
+{% if ride.status.value == 'in_progress' %}
+    <section class="card" data-controller="ride-map">
+        <h2>Suivi en direct</h2>
+        <div id="ride-{{ ride.id }}-map" class="ride-map" data-ride-map-target="map" data-turbo-permanent></div>
+        {{ include('tracking/_position.html.twig', {position: driver_position(ride)}) }}
+    </section>
+{% endif %}

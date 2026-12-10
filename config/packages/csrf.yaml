@@ -16,3 +16,6 @@ framework:
             - api-token-revoke
             - invoice-pay
             - payment-refund
+            - business-invoice
+            - promo-code-toggle
+            - ride-position

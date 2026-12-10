@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\BusinessAccount;
 use App\Entity\Customer;
 use App\Entity\Driver;
 use App\Entity\Ride;
 use App\Entity\RideStatus;
+use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -195,5 +198,66 @@ class RideRepository extends ServiceEntityRepository
             ->setParameter('bookedBefore', $bookedBefore)
             ->getQuery()
             ->getResult();
+    }
+
+    /**
+     * @return list<Ride>
+     */
+    public function findAwaitingRatingRequest(\DateTimeImmutable $completedBefore, \DateTimeImmutable $completedAfter): array
+    {
+        return $this->createQueryBuilder('r')
+            ->addSelect('c')
+            ->join('r.customer', 'c')
+            ->join(User::class, 'u', Join::ON, 'u.customer = c')
+            ->andWhere('r.status = :completed')
+            ->andWhere('r.ratedAt IS NULL AND r.ratingRequestedAt IS NULL')
+            ->andWhere('r.completedAt <= :before AND r.completedAt > :after')
+            ->setParameter('completed', RideStatus::Completed)
+            ->setParameter('before', $completedBefore)
+            ->setParameter('after', $completedAfter)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return list<Ride>
+     */
+    public function findRatedForDriver(Driver $driver, int $limit): array
+    {
+        return $this->createQueryBuilder('r')
+            ->addSelect('c')
+            ->join('r.customer', 'c')
+            ->andWhere('r.driver = :driver')
+            ->andWhere('r.ratingStars IS NOT NULL')
+            ->setParameter('driver', $driver)
+            ->orderBy('r.ratedAt', \SortDirection::Descending)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return list<Ride>
+     */
+    public function findUninvoicedBusinessRides(?\DateTimeImmutable $completedBefore = null, ?BusinessAccount $account = null): array
+    {
+        $qb = $this->createQueryBuilder('r')
+            ->addSelect('c', 'b')
+            ->join('r.customer', 'c')
+            ->join('c.businessAccount', 'b')
+            ->andWhere('r.status = :completed')
+            ->andWhere('r.invoice IS NULL')
+            ->setParameter('completed', RideStatus::Completed)
+            ->orderBy('b.id')
+            ->addOrderBy('r.pickupAt');
+
+        if (null !== $completedBefore) {
+            $qb->andWhere('r.completedAt < :before')->setParameter('before', $completedBefore);
+        }
+        if (null !== $account) {
+            $qb->andWhere('b = :account')->setParameter('account', $account);
+        }
+
+        return $qb->getQuery()->getResult();
     }
 }

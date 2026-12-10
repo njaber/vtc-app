@@ -28,7 +28,7 @@ final class DriverController extends AbstractController
     #[Route('', name: 'driver_index', methods: ['GET'])]
     public function index(DriverRepository $drivers): Response
     {
-        return $this->render('admin/driver/index.html.twig', ['drivers' => $drivers->findAllOrdered()]);
+        return $this->render('admin/driver/index.html.twig', ['drivers' => $drivers->findAllOrdered(), 'ratings' => $drivers->ratingSummaries()]);
     }
 
     #[Route('/nouveau', name: 'driver_new', methods: ['GET', 'POST'])]
@@ -49,11 +49,13 @@ final class DriverController extends AbstractController
     }
 
     #[Route('/{id}', name: 'driver_show', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
-    public function show(Driver $driver, RideRepository $rides, UserRepository $users): Response
+    public function show(Driver $driver, RideRepository $rides, UserRepository $users, DriverRepository $drivers): Response
     {
         return $this->render('admin/driver/show.html.twig', [
             'driver' => $driver,
             'rides' => $rides->findForDriver($driver),
+            'rating' => $drivers->ratingSummaries()[(int) $driver->getId()] ?? null,
+            'reviews' => $rides->findRatedForDriver($driver, 5),
             'account' => $users->findOneByDriver($driver),
             'accessForm' => $this->createForm(AccountAccessType::class, options: [
                 'action' => $this->generateUrl('driver_access', ['id' => $driver->getId()]),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Api\BookRideRequest;
+use App\Api\RateRideRequest;
 use App\Api\View\RidePage;
 use App\Api\View\RideView;
 use App\Booking\InvalidRideTransition;
@@ -15,6 +16,8 @@ use App\Entity\RideStatus;
 use App\Entity\User;
 use App\Geo\GeoUnavailable;
 use App\Geo\RoutePlanner;
+use App\Promotion\InvalidPromoCode;
+use App\Rating\RideRater;
 use App\Repository\RideRepository;
 use App\Security\RideVoter;
 use Nelmio\ApiDocBundle\Attribute\Model;
@@ -114,7 +117,11 @@ final class RideApiController extends AbstractController
             }
         }
 
-        $ride = $booker->book($request->toBooking($customer, $itinerary));
+        try {
+            $ride = $booker->book($request->toBooking($customer, $itinerary));
+        } catch (InvalidPromoCode $e) {
+            throw new UnprocessableEntityHttpException($e->getMessage(), $e);
+        }
 
         return $this->json($this->view($ride), Response::HTTP_CREATED, [
             'Location' => $this->generateUrl('api_ride_show', ['id' => $ride->getId()], UrlGeneratorInterface::ABSOLUTE_URL),
@@ -138,8 +145,21 @@ final class RideApiController extends AbstractController
         return $this->json($this->view($ride));
     }
 
+    #[Route('/{id}/note', name: 'api_ride_rate', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
+    #[IsGranted(RideVoter::VIEW, 'ride', message: 'Course introuvable.', statusCode: 404)]
+    #[IsGranted(RideVoter::RATE, 'ride', message: 'Seule une course terminée et pas encore notée peut l\'être.', statusCode: 409)]
+    #[OA\Post(summary: 'Noter une de ses courses terminées (une seule fois)')]
+    #[OA\Response(response: 200, description: 'Course notée', content: new Model(type: RideView::class))]
+    #[OA\Response(response: 409, description: 'La course ne peut pas être notée')]
+    public function rate(Ride $ride, #[MapRequestPayload] RateRideRequest $request, RideRater $rater): JsonResponse
+    {
+        $rater->rate($ride, $request->stars, $request->comment);
+
+        return $this->json($this->view($ride));
+    }
+
     private function view(Ride $ride): RideView
     {
-        return RideView::of($ride, $this->isGranted(RideVoter::CANCEL, $ride));
+        return RideView::of($ride, $this->isGranted(RideVoter::CANCEL, $ride), $this->isGranted(RideVoter::RATE, $ride));
     }
 }

@@ -1,5 +1,9 @@
 <p class="terms">
-    Paiement à réception de la facture, sans escompte pour paiement anticipé.
+    {% if invoice.dueOnReceipt %}
+        Paiement à réception de la facture, sans escompte pour paiement anticipé.
+    {% else %}
+        Paiement à {{ invoice.businessAccount ? invoice.businessAccount.paymentTermDays : '' }} jours, au plus tard le {{ invoice.dueAt|date('d/m/Y') }}, sans escompte pour paiement anticipé.
+    {% endif %}
     Pour les clients professionnels, tout retard de paiement entraîne des pénalités au taux d'intérêt légal majoré de 10 points
     et une indemnité forfaitaire de 40 € pour frais de recouvrement (articles L441-10 et D441-5 du Code de commerce).
 </p>

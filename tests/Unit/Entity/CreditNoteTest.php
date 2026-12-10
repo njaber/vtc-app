@@ -18,7 +18,7 @@ final class CreditNoteTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->invoice = new Invoice('F-2026-00007', RideFactory::completedRide(5500), 10, new \DateTimeImmutable('2026-12-24'));
+        $this->invoice = Invoice::forRide('F-2026-00007', RideFactory::completedRide(5500), 10, new \DateTimeImmutable('2026-12-24'));
     }
 
     public function testCreditNoteMirrorsTheInvoice(): void

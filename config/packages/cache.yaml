@@ -3,3 +3,6 @@ framework:
         pools:
             geo.cache:
                 adapter: cache.app
+            tracking.cache:
+                adapter: cache.app
+                default_lifetime: 900

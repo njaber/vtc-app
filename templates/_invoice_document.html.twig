@@ -9,6 +9,7 @@
             <p class="invoice__title">Facture</p>
             <p class="mono">{{ invoice.number }}</p>
             <p>Émise le {{ invoice.issuedAt|date('d/m/Y') }}</p>
+            {% if not invoice.dueOnReceipt %}<p>Échéance le {{ invoice.dueAt|date('d/m/Y') }}</p>{% endif %}
             <p class="no-print">{{ ui.payment_status(invoice.paymentStatus) }}</p>
         </div>
     </header>
@@ -17,12 +18,17 @@
         <p class="muted">Facturé à</p>
         <p><strong>{{ invoice.billedName }}</strong></p>
         {% if invoice.billedCompany %}<p>{{ invoice.billedCompany }}</p>{% endif %}
+        {% if invoice.billedAddress %}<p>{{ invoice.billedAddress|nl2br }}</p>{% endif %}
         <p>{{ invoice.billedEmail }}</p>
     </section>
 
     <table class="table invoice__lines">
-        <thead><tr><th>Désignation</th><th class="num">Montant HT</th></tr></thead>
-        <tbody><tr><td>{{ invoice.description }}</td><td class="num nowrap">{{ invoice.totalExcludingTax.format }}</td></tr></tbody>
+        <thead><tr><th>Désignation</th><th class="num">Montant TTC</th></tr></thead>
+        <tbody>
+            {% for line in invoice.lines %}
+                <tr><td>{{ line.description }}</td><td class="num nowrap">{{ line.amount.format }}</td></tr>
+            {% endfor %}
+        </tbody>
     </table>
 
     <dl class="invoice__totals">

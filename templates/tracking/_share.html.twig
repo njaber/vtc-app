@@ -1,0 +1,10 @@
+{% if ride.status.value == 'in_progress' %}
+    <section class="card" data-controller="position-share"
+             data-position-share-url-value="{{ path('driver_area_ride_position', {id: ride.id}) }}"
+             data-position-share-token-value="{{ csrf_token('ride-position') }}">
+        <h2>Partage de position</h2>
+        <p class="muted">Le client et la régulation suivent la voiture sur une carte jusqu'à la fin de la course.</p>
+        <button type="button" class="btn btn--primary" data-position-share-target="button" data-action="position-share#toggle">Partager ma position</button>
+        <p class="muted" data-position-share-target="status" aria-live="polite"></p>
+    </section>
+{% endif %}

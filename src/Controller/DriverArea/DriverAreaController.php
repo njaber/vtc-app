@@ -9,11 +9,16 @@ use App\Controller\AppliesRideTransitions;
 use App\Entity\Driver;
 use App\Entity\Ride;
 use App\Entity\User;
+use App\Repository\DriverRepository;
 use App\Repository\RideRepository;
 use App\Security\RideVoter;
+use App\Tracking\DriverPositions;
+use App\Tracking\PositionReport;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -30,7 +35,7 @@ final class DriverAreaController extends AbstractController
     }
 
     #[Route('', name: 'driver_area_index', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user, RideRepository $rides): Response
+    public function index(#[CurrentUser] User $user, RideRepository $rides, DriverRepository $drivers): Response
     {
         $driver = $this->driverOf($user);
         $active = [];
@@ -48,6 +53,7 @@ final class DriverAreaController extends AbstractController
             'driver' => $driver,
             'active' => array_reverse($active),
             'history' => $history,
+            'rating' => $drivers->ratingSummaries()[(int) $driver->getId()] ?? null,
         ]);
     }
 
@@ -74,6 +80,23 @@ final class DriverAreaController extends AbstractController
         $this->denyUnlessValidRideToken($request);
 
         return $this->applyTransition(fn () => $this->workflow->complete($ride), 'Course terminée, la facture a été envoyée au client.', 'driver_area_ride_show', ['id' => $ride->getId()]);
+    }
+
+    #[Route('/courses/{id}/position', name: 'driver_area_ride_position', requirements: ['id' => Requirement::DIGITS], methods: ['POST'], format: 'json')]
+    #[IsGranted(RideVoter::DRIVE, 'ride')]
+    public function position(Request $request, Ride $ride, #[MapRequestPayload] PositionReport $report, DriverPositions $positions): Response
+    {
+        if (!$this->isCsrfTokenValid('ride-position', (string) $request->headers->get('X-CSRF-Token'))) {
+            throw $this->createAccessDeniedException('Jeton CSRF invalide.');
+        }
+
+        try {
+            $positions->record($ride, $report);
+        } catch (\DomainException $e) {
+            throw new ConflictHttpException($e->getMessage(), $e);
+        }
+
+        return new Response(status: Response::HTTP_NO_CONTENT);
     }
 
     private function driverOf(User $user): Driver

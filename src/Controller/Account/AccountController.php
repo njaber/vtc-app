@@ -17,7 +17,11 @@ use App\Entity\Invoice;
 use App\Entity\Ride;
 use App\Entity\User;
 use App\Form\ApiTokenType;
+use App\Form\RatingType;
 use App\Form\RideBookingType;
+use App\Promotion\InvalidPromoCode;
+use App\Rating\RatingData;
+use App\Rating\RideRater;
 use App\Repository\ApiTokenRepository;
 use App\Repository\InvoiceRepository;
 use App\Repository\RideRepository;
@@ -27,6 +31,8 @@ use App\Security\RideVoter;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -76,7 +82,13 @@ final class AccountController extends AbstractController
         $form = $this->createForm(RideBookingType::class, $booking, ['with_customer' => false])->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $ride = $booker->book($booking);
+            try {
+                $ride = $booker->book($booking);
+            } catch (InvalidPromoCode $e) {
+                $form->get('promoCode')->addError(new FormError($e->getMessage()));
+
+                return $this->render('account/book.html.twig', ['form' => $form]);
+            }
             $this->addFlash('success', \sprintf('Course %s réservée pour %s. Un e-mail de confirmation vous a été envoyé.', $ride->getReference(), $ride->getPrice()->format()));
 
             return $this->redirectToRoute('account_ride_show', ['id' => $ride->getId()], Response::HTTP_SEE_OTHER);
@@ -89,7 +101,46 @@ final class AccountController extends AbstractController
     #[IsGranted(RideVoter::VIEW, 'ride')]
     public function showRide(Ride $ride): Response
     {
-        return $this->render('account/ride_show.html.twig', ['ride' => $ride]);
+        return $this->renderRide($ride, $this->createRatingForm($ride));
+    }
+
+    #[Route('/courses/{id}/note', name: 'account_ride_rate', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
+    #[IsGranted(RideVoter::VIEW, 'ride')]
+    public function rateRide(Request $request, Ride $ride, RideRater $rater): Response
+    {
+        if (!$this->isGranted(RideVoter::RATE, $ride)) {
+            $this->addFlash('error', 'Cette course ne peut pas (ou plus) être notée.');
+
+            return $this->redirectToRoute('account_ride_show', ['id' => $ride->getId()], Response::HTTP_SEE_OTHER);
+        }
+
+        $form = $this->createRatingForm($ride)->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $rater->rate($ride, (int) $form->getData()->stars, $form->getData()->comment);
+            $this->addFlash('success', 'Merci pour votre avis !');
+
+            return $this->redirectToRoute('account_ride_show', ['id' => $ride->getId()], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->renderRide($ride, $form, Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    /**
+     * @param FormInterface<RatingData> $ratingForm
+     */
+    private function renderRide(Ride $ride, FormInterface $ratingForm, int $status = Response::HTTP_OK): Response
+    {
+        return $this->render('account/ride_show.html.twig', ['ride' => $ride, 'ratingForm' => $ratingForm], new Response(status: $status));
+    }
+
+    /**
+     * @return FormInterface<RatingData>
+     */
+    private function createRatingForm(Ride $ride): FormInterface
+    {
+        return $this->createForm(RatingType::class, new RatingData(), [
+            'action' => $this->generateUrl('account_ride_rate', ['id' => $ride->getId()]),
+        ]);
     }
 
     #[Route('/courses/{id}/annuler', name: 'account_ride_cancel', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
