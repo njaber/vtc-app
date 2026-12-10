@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
-use App\Billing\OnlinePayment\CompletedCheckout;
-use App\Billing\OnlinePayment\PaymentGateway;
 use App\Billing\OnlinePayment\StripeGateway;
 use App\Entity\Invoice;
 use App\Entity\InvoicePaymentStatus;
@@ -63,22 +61,7 @@ final class OnlinePaymentTest extends AppWebTestCase
     {
         $invoice = $this->completedInvoice();
         $this->client->disableReboot();
-        static::getContainer()->set(StripeGateway::class, new class implements PaymentGateway {
-            public function isEnabled(): bool
-            {
-                return true;
-            }
-
-            public function checkoutUrl(Invoice $invoice, string $successUrl, string $cancelUrl): string
-            {
-                return 'https://checkout.stripe.test/'.$invoice->getNumber().'?retour='.urlencode($successUrl);
-            }
-
-            public function completedCheckout(string $payload, string $signature): ?CompletedCheckout
-            {
-                return null;
-            }
-        });
+        static::getContainer()->set(StripeGateway::class, new FakePaymentGateway());
         $this->logIn($this->userFor($invoice));
 
         $crawler = $this->client->request('GET', '/mon-compte/factures/'.$invoice->getId());

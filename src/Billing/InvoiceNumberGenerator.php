@@ -4,21 +4,35 @@ declare(strict_types=1);
 
 namespace App\Billing;
 
+use App\Repository\CreditNoteRepository;
 use App\Repository\InvoiceRepository;
 
 final readonly class InvoiceNumberGenerator
 {
     public function __construct(
         private InvoiceRepository $invoices,
+        private CreditNoteRepository $creditNotes,
     ) {
     }
 
     public function next(\DateTimeImmutable $issuedAt): string
     {
         $year = (int) $issuedAt->format('Y');
-        $last = $this->invoices->lastNumberForYear($year);
+
+        return self::format('F', $year, $this->invoices->lastNumberForYear($year));
+    }
+
+    public function nextCreditNote(\DateTimeImmutable $issuedAt): string
+    {
+        $year = (int) $issuedAt->format('Y');
+
+        return self::format('A', $year, $this->creditNotes->lastNumberForYear($year));
+    }
+
+    private static function format(string $prefix, int $year, ?string $last): string
+    {
         $sequence = null === $last ? 1 : (int) substr($last, -5) + 1;
 
-        return \sprintf('F-%d-%05d', $year, $sequence);
+        return \sprintf('%s-%d-%05d', $prefix, $year, $sequence);
     }
 }

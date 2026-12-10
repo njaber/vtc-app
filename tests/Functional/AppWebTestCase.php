@@ -11,6 +11,8 @@ use App\Entity\Customer;
 use App\Entity\Driver;
 use App\Entity\Ride;
 use App\Entity\User;
+use App\Entity\Vehicle;
+use App\Entity\VehicleCategory;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -24,7 +26,7 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $this->client = static::createClient();
         $this->entityManager()->getConnection()
-            ->executeStatement('TRUNCATE api_token, payment, invoice, ride, "user", customer, driver RESTART IDENTITY CASCADE');
+            ->executeStatement('TRUNCATE api_token, payment, credit_note, invoice, ride, "user", customer, driver, vehicle RESTART IDENTITY CASCADE');
     }
 
     protected function entityManager(): EntityManagerInterface
@@ -56,16 +58,21 @@ abstract class AppWebTestCase extends WebTestCase
         return $customer;
     }
 
-    protected function createDriver(string $plate = 'AB-123-CD', bool $active = true): Driver
+    protected function createDriver(string $plate = 'AB-123-CD', bool $active = true, VehicleCategory $category = VehicleCategory::Standard): Driver
     {
+        $vehicle = new Vehicle();
+        $vehicle->setModel('Toyota Prius+');
+        $vehicle->setLicensePlate($plate);
+        $vehicle->setCategory($category);
+        $this->entityManager()->persist($vehicle);
+
         $driver = new Driver();
         $driver->setFirstName('Nicolas');
         $driver->setLastName('Robert');
         $driver->setEmail(strtolower($plate).'@example.com');
         $driver->setPhone('06 11 22 33 44');
         $driver->setVtcCardNumber('VTC-'.$plate);
-        $driver->setVehicleModel('Toyota Prius+');
-        $driver->setLicensePlate($plate);
+        $driver->setVehicle($vehicle);
         $driver->setActive($active);
         $this->entityManager()->persist($driver);
         $this->entityManager()->flush();
@@ -73,7 +80,7 @@ abstract class AppWebTestCase extends WebTestCase
         return $driver;
     }
 
-    protected function bookRide(Customer $customer, string $pickupAt = '+1 day', float $distanceKm = 12): Ride
+    protected function bookRide(Customer $customer, string $pickupAt = '+1 day', float $distanceKm = 12, VehicleCategory $category = VehicleCategory::Standard): Ride
     {
         $booking = new RideBooking();
         $booking->customer = $customer;
@@ -81,6 +88,7 @@ abstract class AppWebTestCase extends WebTestCase
         $booking->dropoffAddress = 'Montreuil';
         $booking->pickupAt = new \DateTimeImmutable($pickupAt);
         $booking->distanceKm = $distanceKm;
+        $booking->vehicleCategory = $category;
 
         return static::getContainer()->get(RideBooker::class)->book($booking);
     }

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ block('document_title') }} {{ document.number }}</title>
+    <style>
+        @page { margin: 32px 40px; }
+        body { font-family: "DejaVu Sans", sans-serif; font-size: 10.5pt; color: #111827; }
+        table { width: 100%; border-collapse: collapse; }
+        .muted { color: #6b7280; }
+        .logo { display: inline-block; background: #facc15; border-radius: 4px; padding: 1px 7px; font-weight: bold; }
+        .brand { font-size: 14pt; font-weight: bold; }
+        .title { font-size: 20pt; font-weight: bold; text-align: right; }
+        .right { text-align: right; }
+        .header td { vertical-align: top; }
+        .billed { margin: 28px 0 24px; }
+        .lines th { text-align: left; font-size: 8.5pt; text-transform: uppercase; color: #6b7280; border-bottom: 1px solid #d1d5db; padding: 6px 4px; }
+        .lines td { padding: 10px 4px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+        .lines .right { width: 110px; white-space: nowrap; }
+        .totals { width: 45%; margin: 18px 0 0 55%; }
+        .totals td { padding: 4px; }
+        .grand td { border-top: 1px solid #111827; font-weight: bold; font-size: 12pt; padding-top: 8px; }
+        .terms { margin-top: 36px; font-size: 8.5pt; color: #6b7280; }
+        .footer { position: fixed; bottom: -10px; left: 0; right: 0; font-size: 8pt; color: #6b7280; text-align: center; }
+    </style>
+</head>
+<body>
+    <table class="header">
+        <tr>
+            <td>
+                <p class="brand"><span class="logo">V</span> {{ company.name }}</p>
+                <p class="muted">{{ company.address }}<br>{{ company.email }}</p>
+            </td>
+            <td class="right">
+                <p class="title">{{ block('document_title') }}</p>
+                <p><strong>{{ document.number }}</strong><br>Émis{{ block('issued_suffix') }} le {{ document.issuedAt|date('d/m/Y') }}{% block meta %}{% endblock %}</p>
+            </td>
+        </tr>
+    </table>
+
+    <div class="billed">
+        <p class="muted">Facturé à</p>
+        <p><strong>{{ document.billedName }}</strong>{% if document.billedCompany %}<br>{{ document.billedCompany }}{% endif %}<br>{{ document.billedEmail }}</p>
+    </div>
+
+    <table class="lines">
+        <thead><tr><th>Désignation</th><th class="right">Montant HT</th></tr></thead>
+        <tbody><tr><td>{{ document.description }}</td><td class="right">{{ block('sign') }}{{ document.totalExcludingTax.format }}</td></tr></tbody>
+    </table>
+
+    <table class="totals">
+        <tr><td class="muted">Total HT</td><td class="right">{{ block('sign') }}{{ document.totalExcludingTax.format }}</td></tr>
+        <tr><td class="muted">TVA {{ document.vatRate }} %</td><td class="right">{{ block('sign') }}{{ document.vatAmount.format }}</td></tr>
+        <tr class="grand"><td>Total TTC</td><td class="right">{{ block('sign') }}{{ document.totalIncludingTax.format }}</td></tr>
+        {% block extra_totals %}{% endblock %}
+    </table>
+
+    {% block terms %}{% endblock %}
+
+    <div class="footer">{{ company.name }} · SIRET {{ company.siret }} · TVA intracommunautaire {{ company.vatNumber }}</div>
+</body>
+</html>

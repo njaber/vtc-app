@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Billing\OnlinePayment;
 
 use App\Entity\Invoice;
+use App\Shared\Money;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\SignatureVerificationException;
 use Stripe\StripeClient;
@@ -91,5 +92,26 @@ final readonly class StripeGateway implements PaymentGateway
         }
 
         return new CompletedCheckout((int) $invoiceId, $amount, $reference, new \DateTimeImmutable('@'.$created)->setTimezone(new \DateTimeZone(date_default_timezone_get())));
+    }
+
+    public function refund(string $paymentReference, Money $amount): string
+    {
+        if (!$this->isEnabled()) {
+            throw new OnlinePaymentFailed('Le paiement en ligne n\'est pas configuré.');
+        }
+        if (!str_starts_with($paymentReference, 'pi_')) {
+            throw new OnlinePaymentFailed(\sprintf('La référence « %s » n\'est pas un paiement Stripe remboursable.', $paymentReference));
+        }
+
+        try {
+            $refund = new StripeClient($this->secretKey)->refunds->create(
+                ['payment_intent' => $paymentReference, 'amount' => $amount->cents],
+                ['idempotency_key' => \sprintf('refund-%s-%d', $paymentReference, $amount->cents)],
+            );
+        } catch (ApiErrorException $e) {
+            throw new OnlinePaymentFailed('Le remboursement Stripe a échoué : '.$e->getMessage(), previous: $e);
+        }
+
+        return $refund->id;
     }
 }

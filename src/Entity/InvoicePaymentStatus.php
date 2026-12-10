@@ -9,6 +9,7 @@ enum InvoicePaymentStatus: string
     case Unpaid = 'unpaid';
     case PartiallyPaid = 'partially_paid';
     case Paid = 'paid';
+    case Cancelled = 'cancelled';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum InvoicePaymentStatus: string
             self::Unpaid => 'À régler',
             self::PartiallyPaid => 'Partiellement réglée',
             self::Paid => 'Réglée',
+            self::Cancelled => 'Annulée par avoir',
         };
     }
 }

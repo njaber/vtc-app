@@ -5,7 +5,7 @@
     <p>Petit rappel : votre course a lieu le <strong>{{ ride.pickupAt|date('d/m/Y') }} à {{ ride.pickupAt|date('H:i') }}</strong>.</p>
     {{ include('email/_ride_summary.html.twig') }}
     {% if ride.driver %}
-        <p>Votre chauffeur : <strong>{{ ride.driver.fullName }}</strong>, {{ ride.driver.vehicleModel }} immatriculée {{ ride.driver.licensePlate }}, joignable au {{ ride.driver.phone }}.</p>
+        <p>Votre chauffeur : <strong>{{ ride.driver.fullName }}</strong>, {{ ride.vehicle.model }} immatriculée {{ ride.vehicle.licensePlate }}, joignable au {{ ride.driver.phone }}.</p>
     {% else %}
         <p>Votre chauffeur vous sera confirmé par e-mail dès son affectation.</p>
     {% endif %}

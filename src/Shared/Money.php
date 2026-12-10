@@ -44,6 +44,11 @@ final readonly class Money
         return new self((int) round($this->cents * 100 / (100 + $ratePercent)));
     }
 
+    public function increasedBy(int $percent): self
+    {
+        return new self((int) round($this->cents * (100 + $percent) / 100));
+    }
+
     public function equals(self $other): bool
     {
         return $this->cents === $other->cents;

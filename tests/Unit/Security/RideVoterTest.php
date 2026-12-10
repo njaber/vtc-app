@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Security;
 
+use App\Booking\RideMarkingStore;
 use App\Entity\Ride;
 use App\Entity\User;
 use App\Security\RideVoter;
@@ -25,7 +26,7 @@ final class RideVoterTest extends TestCase
         $this->ride = RideFactory::ride();
         $driver = RideFactory::driver();
         $driver->setEmail('driver@example.com');
-        $this->ride->assign($driver);
+        RideFactory::stateMachine()->apply($this->ride, 'assign', [RideMarkingStore::DRIVER => $driver]);
 
         $this->driverUser = User::forDriver($driver);
         $this->customerUser = User::forCustomer($this->ride->getCustomer());
@@ -69,7 +70,7 @@ final class RideVoterTest extends TestCase
 
     private function vote(User $user, string $attribute, string $now): int
     {
-        $voter = new RideVoter(new MockClock($now));
+        $voter = new RideVoter(new MockClock($now), RideFactory::stateMachine());
         $token = new UsernamePasswordToken($user, 'main', $user->getRoles());
 
         return $voter->vote($token, $this->ride, [$attribute]);

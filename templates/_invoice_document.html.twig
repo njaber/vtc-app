@@ -29,7 +29,7 @@
         <dt>Total HT</dt><dd>{{ invoice.totalExcludingTax.format }}</dd>
         <dt>TVA {{ invoice.vatRate }} %</dt><dd>{{ invoice.vatAmount.format }}</dd>
         <dt class="invoice__grand">Total TTC</dt><dd class="invoice__grand">{{ invoice.totalIncludingTax.format }}</dd>
-        {% if invoice.amountPaid.cents > 0 %}
+        {% if invoice.amountPaid.cents > 0 and not invoice.cancelled %}
             <dt>Déjà réglé</dt><dd>{{ invoice.amountPaid.format }}</dd>
             <dt><strong>Reste à payer</strong></dt><dd><strong>{{ invoice.balance.format }}</strong></dd>
         {% endif %}

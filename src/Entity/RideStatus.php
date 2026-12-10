@@ -23,26 +23,6 @@ enum RideStatus: string
         };
     }
 
-    public function canBeAssigned(): bool
-    {
-        return \in_array($this, [self::Booked, self::Assigned], true);
-    }
-
-    public function canBeStarted(): bool
-    {
-        return self::Assigned === $this;
-    }
-
-    public function canBeCompleted(): bool
-    {
-        return self::InProgress === $this;
-    }
-
-    public function canBeCancelled(): bool
-    {
-        return \in_array($this, [self::Booked, self::Assigned], true);
-    }
-
     public function isFinal(): bool
     {
         return \in_array($this, [self::Completed, self::Cancelled], true);

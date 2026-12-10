@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notification;
 
 use App\Billing\InvoicePdf;
+use App\Entity\CreditNote;
 use App\Entity\Invoice;
 use App\Entity\Ride;
 use App\Entity\User;
@@ -53,6 +54,17 @@ final readonly class Mailer
             'email/invoice_reminder.html.twig',
             ['invoice' => $invoice],
             [$this->invoicePdf->filename($invoice) => $this->invoicePdf->render($invoice)],
+        );
+    }
+
+    public function sendCreditNote(CreditNote $creditNote): void
+    {
+        $this->send(
+            new Address($creditNote->getBilledEmail(), $creditNote->getBilledName()),
+            \sprintf('Avoir %s : annulation de la facture %s', $creditNote->getNumber(), $creditNote->getInvoice()->getNumber()),
+            'email/credit_note_issued.html.twig',
+            ['creditNote' => $creditNote],
+            [$this->invoicePdf->creditNoteFilename($creditNote) => $this->invoicePdf->renderCreditNote($creditNote)],
         );
     }
 

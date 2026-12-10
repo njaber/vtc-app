@@ -30,9 +30,10 @@ class InvoiceRepository extends ServiceEntityRepository
             ->addOrderBy('i.id', \SortDirection::Descending);
 
         match ($status) {
-            InvoicePaymentStatus::Unpaid => $qb->andWhere('i.paidCents = 0'),
-            InvoicePaymentStatus::PartiallyPaid => $qb->andWhere('i.paidCents > 0 AND i.paidCents < i.totalCents'),
-            InvoicePaymentStatus::Paid => $qb->andWhere('i.paidCents = i.totalCents'),
+            InvoicePaymentStatus::Unpaid => $qb->andWhere('i.creditNote IS NULL AND i.paidCents = 0'),
+            InvoicePaymentStatus::PartiallyPaid => $qb->andWhere('i.creditNote IS NULL AND i.paidCents > 0 AND i.paidCents < i.totalCents'),
+            InvoicePaymentStatus::Paid => $qb->andWhere('i.creditNote IS NULL AND i.paidCents = i.totalCents'),
+            InvoicePaymentStatus::Cancelled => $qb->andWhere('i.creditNote IS NOT NULL'),
             null => null,
         };
 
@@ -58,6 +59,7 @@ class InvoiceRepository extends ServiceEntityRepository
     {
         return (int) $this->createQueryBuilder('i')
             ->select('COALESCE(SUM(i.totalCents - i.paidCents), 0)')
+            ->andWhere('i.creditNote IS NULL')
             ->getQuery()
             ->getSingleScalarResult();
     }
@@ -75,13 +77,13 @@ class InvoiceRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return array<string, int> invoiced cents by month (Y-m)
+     * @return array<string, int> invoiced cents by month (Y-m), cancelled invoices excluded
      */
     public function monthlyRevenueCents(\DateTimeImmutable $from, \DateTimeImmutable $to): array
     {
         $rows = $this->getEntityManager()->getConnection()->fetchAllKeyValue(
             "SELECT to_char(date_trunc('month', issued_at), 'YYYY-MM'), SUM(total_cents)
-             FROM invoice WHERE issued_at >= :from AND issued_at < :to GROUP BY 1",
+             FROM invoice WHERE credit_note_id IS NULL AND issued_at >= :from AND issued_at < :to GROUP BY 1",
             ['from' => $from->format('Y-m-d H:i:s'), 'to' => $to->format('Y-m-d H:i:s')],
         );
 
@@ -97,6 +99,7 @@ class InvoiceRepository extends ServiceEntityRepository
     {
         return (int) $this->createQueryBuilder('i')
             ->select('COALESCE(SUM(i.totalCents), 0)')
+            ->andWhere('i.creditNote IS NULL')
             ->andWhere('i.issuedAt >= :from AND i.issuedAt < :to')
             ->setParameter('from', $from)
             ->setParameter('to', $to)
@@ -105,12 +108,13 @@ class InvoiceRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return iterable<array{number: string, issuedAt: \DateTimeImmutable, billedName: string, billedCompany: ?string, billedEmail: string, description: string, totalCents: int, vatRate: int, paidCents: int}>
+     * @return iterable<array{number: string, issuedAt: \DateTimeImmutable, billedName: string, billedCompany: ?string, billedEmail: string, description: string, totalCents: int, vatRate: int, paidCents: int, creditNoteNumber: ?string}>
      */
     public function iterateIssuedBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): iterable
     {
         return $this->createQueryBuilder('i')
-            ->select('i.number', 'i.issuedAt', 'i.billedName', 'i.billedCompany', 'i.billedEmail', 'i.description', 'i.totalCents', 'i.vatRate', 'i.paidCents')
+            ->select('i.number', 'i.issuedAt', 'i.billedName', 'i.billedCompany', 'i.billedEmail', 'i.description', 'i.totalCents', 'i.vatRate', 'i.paidCents', 'c.number AS creditNoteNumber')
+            ->leftJoin('i.creditNote', 'c')
             ->andWhere('i.issuedAt >= :from AND i.issuedAt < :to')
             ->setParameter('from', $from)
             ->setParameter('to', $to)
@@ -127,6 +131,7 @@ class InvoiceRepository extends ServiceEntityRepository
         $threshold = $now->modify(str_replace('+', '-', Invoice::REMINDER_INTERVAL));
 
         return $this->createQueryBuilder('i')
+            ->andWhere('i.creditNote IS NULL')
             ->andWhere('i.paidCents < i.totalCents')
             ->andWhere('i.reminderCount < :max')
             ->andWhere('COALESCE(i.lastReminderAt, i.issuedAt) <= :threshold')

@@ -28,6 +28,13 @@ class Ride
     #[ORM\ManyToOne]
     private ?Driver $driver = null;
 
+    #[ORM\Column(length: 20, enumType: VehicleCategory::class)]
+    private VehicleCategory $vehicleCategory;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?Vehicle $vehicle = null;
+
     #[ORM\Column(length: 255)]
     private string $pickupAddress;
 
@@ -90,6 +97,7 @@ class Ride
         $this->pickupAt = $pickupAt;
         $this->distanceKm = number_format($trip->distanceKm, 2, '.', '');
         $this->toAirport = $trip->toAirport;
+        $this->vehicleCategory = $trip->category;
         $this->priceCents = $price->cents;
         $this->bookedAt = $bookedAt;
         $this->passengers = $passengers;
@@ -98,43 +106,33 @@ class Ride
 
     public function assign(Driver $driver): void
     {
-        if (!$this->status->canBeAssigned()) {
-            throw InvalidRideTransition::from($this->status, 'affecter un chauffeur à');
-        }
         if (!$driver->isActive()) {
             throw InvalidRideTransition::inactiveDriver();
         }
+        $vehicle = $driver->getVehicle() ?? throw InvalidRideTransition::driverWithoutVehicle();
+        if ($vehicle->getCategory() !== $this->vehicleCategory) {
+            throw InvalidRideTransition::vehicleMismatch($this->vehicleCategory);
+        }
 
         $this->driver = $driver;
+        $this->vehicle = $vehicle;
         $this->status = RideStatus::Assigned;
     }
 
     public function start(\DateTimeImmutable $at): void
     {
-        if (!$this->status->canBeStarted()) {
-            throw InvalidRideTransition::from($this->status, 'démarrer');
-        }
-
         $this->status = RideStatus::InProgress;
         $this->startedAt = $at;
     }
 
     public function complete(\DateTimeImmutable $at): void
     {
-        if (!$this->status->canBeCompleted()) {
-            throw InvalidRideTransition::from($this->status, 'terminer');
-        }
-
         $this->status = RideStatus::Completed;
         $this->completedAt = $at;
     }
 
     public function cancel(\DateTimeImmutable $at): void
     {
-        if (!$this->status->canBeCancelled()) {
-            throw InvalidRideTransition::from($this->status, 'annuler');
-        }
-
         $this->status = RideStatus::Cancelled;
         $this->cancelledAt = $at;
     }
@@ -157,6 +155,16 @@ class Ride
     public function getDriver(): ?Driver
     {
         return $this->driver;
+    }
+
+    public function getVehicleCategory(): VehicleCategory
+    {
+        return $this->vehicleCategory;
+    }
+
+    public function getVehicle(): ?Vehicle
+    {
+        return $this->vehicle;
     }
 
     public function getPickupAddress(): string

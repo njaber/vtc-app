@@ -24,6 +24,7 @@
                 <dt>Prise en charge</dt><dd>{{ ride.pickupAt|date('d/m/Y à H:i') }}</dd>
                 <dt>Départ</dt><dd>{{ ride.pickupAddress }}</dd>
                 <dt>Destination</dt><dd>{{ ride.dropoffAddress }}</dd>
+                <dt>Gamme</dt><dd>{{ ride.vehicleCategory.label }}</dd>
                 <dt>Passagers</dt><dd>{{ ride.passengers }}</dd>
                 <dt>Prix</dt><dd><strong>{{ ride.price.format }}</strong> {{ ride.toAirport ? '(forfait aéroport)' : '' }}</dd>
             </dl>
@@ -34,8 +35,10 @@
             {% if ride.driver %}
                 <dl class="details">
                     <dt>Chauffeur</dt><dd>{{ ride.driver.firstName }}</dd>
-                    <dt>Véhicule</dt><dd>{{ ride.driver.vehicleModel }}</dd>
-                    <dt>Immatriculation</dt><dd class="mono">{{ ride.driver.licensePlate }}</dd>
+                    {% if ride.vehicle %}
+                        <dt>Véhicule</dt><dd>{{ ride.vehicle.model }}</dd>
+                        <dt>Immatriculation</dt><dd class="mono">{{ ride.vehicle.licensePlate }}</dd>
+                    {% endif %}
                 </dl>
             {% else %}
                 <p class="muted">Votre chauffeur vous sera confirmé par e-mail dès son affectation.</p>

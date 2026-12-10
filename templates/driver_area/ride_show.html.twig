@@ -7,10 +7,10 @@
     <header class="page-header">
         <h1>Course {{ ride.reference }} {{ ui.status(ride.status) }}</h1>
         <div class="actions">
-            {% if ride.status.canBeStarted %}
+            {% if workflow_can(ride, 'start') %}
                 {{ ui.post_button(path('driver_area_ride_start', {id: ride.id}), 'Démarrer la course', 'ride-action', 'btn btn--primary') }}
             {% endif %}
-            {% if ride.status.canBeCompleted %}
+            {% if workflow_can(ride, 'complete') %}
                 {{ ui.post_button(path('driver_area_ride_complete', {id: ride.id}), 'Terminer la course', 'ride-action', 'btn btn--primary', 'Le client est arrivé à destination ?') }}
             {% endif %}
             <a class="btn btn--ghost" href="{{ path('driver_area_index') }}">Retour</a>
@@ -25,6 +25,7 @@
                 <dt>Départ</dt><dd><a href="https://www.google.com/maps/search/?api=1&query={{ ride.pickupAddress|url_encode }}" target="_blank" rel="noopener">{{ ride.pickupAddress }}</a></dd>
                 <dt>Destination</dt><dd><a href="https://www.google.com/maps/search/?api=1&query={{ ride.dropoffAddress|url_encode }}" target="_blank" rel="noopener">{{ ride.dropoffAddress }}</a></dd>
                 <dt>Distance</dt><dd>{{ ride.distanceKm|number_format(1, ',', ' ') }} km</dd>
+                <dt>Gamme</dt><dd>{{ ride.vehicleCategory.label }}</dd>
                 <dt>Passagers</dt><dd>{{ ride.passengers }}</dd>
                 {% if ride.notes %}<dt>Remarques</dt><dd>{{ ride.notes|nl2br }}</dd>{% endif %}
             </dl>

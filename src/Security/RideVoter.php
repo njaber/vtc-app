@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Security;
 
+use App\Booking\RideTransition;
 use App\Entity\Ride;
 use App\Entity\User;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
+use Symfony\Component\Workflow\WorkflowInterface;
 
 /**
  * @extends Voter<string, Ride>
@@ -24,6 +26,7 @@ final class RideVoter extends Voter
 
     public function __construct(
         private readonly ClockInterface $clock,
+        private readonly WorkflowInterface $rideStateMachine,
     ) {
     }
 
@@ -52,7 +55,7 @@ final class RideVoter extends Voter
 
     private function customerCanStillCancel(Ride $ride, ?Vote $vote): bool
     {
-        if (!$ride->getStatus()->canBeCancelled()) {
+        if (!$this->rideStateMachine->can($ride, RideTransition::Cancel->value)) {
             $vote?->addReason('La course ne peut plus être annulée.');
 
             return false;

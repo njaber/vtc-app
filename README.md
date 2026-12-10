@@ -8,8 +8,9 @@ Symfony 7.4 LTS · PHP 8.4 · Doctrine ORM 3 · PostgreSQL 16 · Twig · Turbo/S
 
 ## Fonctionnalités
 
-- **Courses** : réservation avec estimation du prix en direct, affectation d'un chauffeur, démarrage, clôture, annulation. Les transitions invalides sont refusées.
-- **Tarification** : prise en charge + prix au kilomètre avec minimum de course, forfait aéroport. Tous les tarifs sont configurables dans `.env`.
+- **Courses** : réservation avec estimation du prix en direct, affectation d'un chauffeur, démarrage, clôture, annulation. Le cycle de vie est une machine à états du composant Workflow : les transitions invalides sont refusées et les boutons affichés en dépendent.
+- **Véhicules et gammes** : parc de véhicules (berline, berline affaires, van de 7 places) attribués aux chauffeurs. Le client choisit la gamme à la réservation ; seuls les chauffeurs dont le véhicule correspond sont proposés à l'affectation, et la course retient le véhicule utilisé.
+- **Tarification** : prise en charge + prix au kilomètre avec minimum de course, forfait aéroport, majoration par gamme (+40 % affaires, +30 % van). Tous les tarifs sont configurables dans `.env`.
 - **Disponibilité** : un chauffeur ne peut pas recevoir deux courses à moins de 90 minutes d'intervalle.
 - **Facturation** : la facture est émise automatiquement à la clôture d'une course. Numérotation annuelle `F-AAAA-NNNNN`, ventilation HT / TVA / TTC, données client figées, mentions légales du vendeur, PDF téléchargeable et joint à l'e-mail.
 - **Clients et chauffeurs** : fiches, recherche, historique des courses, désactivation d'un chauffeur.
@@ -18,6 +19,7 @@ Symfony 7.4 LTS · PHP 8.4 · Doctrine ORM 3 · PostgreSQL 16 · Twig · Turbo/S
 - **Statistiques** : facturé et encaissé par mois sur 12 mois, répartition des courses par statut (Chart.js via Symfony UX), chiffre d'affaires et panier moyen par chauffeur.
 - **Distance automatique** : autocomplétion des adresses et calcul de l'itinéraire routier (Géoplateforme de l'IGN, sans clé), détection des aéroports, mise en cache 30 jours. La distance reste modifiable à la main.
 - **Paiements** : encaissements partiels ou complets (carte, espèces, virement), refus des trop-perçus, factures à régler, encaissé du mois et reste à encaisser.
+- **Avoirs** : une facture émise ne se supprime pas ; l'annuler émet un avoir du même montant (numérotation `A-AAAA-NNNNN`, PDF, e-mail au client). Les paiements en ligne sont remboursés automatiquement via Stripe, les autres sont marqués remboursés après coup ; avoirs et remboursements apparaissent dans les exports comptables.
 - **Paiement en ligne** : le client règle sa facture par carte via Stripe Checkout ; le paiement est enregistré par le webhook signé (`/webhooks/stripe`), une seule fois même si Stripe renvoie la notification. Désactivé tant que `STRIPE_SECRET_KEY` est vide.
 - **Exports comptables** : factures, encaissements et journal des ventes (411 / 706 / 44571, écritures équilibrées) en CSV pour une période, lisibles par Excel (séparateur `;`, BOM UTF-8, virgule décimale), générés en flux.
 - **Tâches planifiées** (Symfony Scheduler) : rappel au client la veille de sa course, relance des factures impayées tous les 15 jours (3 au plus, PDF joint), purge des jetons d'API expirés.
@@ -25,7 +27,7 @@ Symfony 7.4 LTS · PHP 8.4 · Doctrine ORM 3 · PostgreSQL 16 · Twig · Turbo/S
 - **Réservation en ligne** : création de compte client, réservation avec estimation du prix, suivi des courses et des factures, annulation gratuite jusqu'à une heure avant la prise en charge.
 - **Espace chauffeur** : le chauffeur voit ses courses, démarre et termine les siennes uniquement (voters).
 - **Comptes** : confirmation de l'adresse e-mail avant la première réservation, mot de passe oublié. Liens signés (HMAC) à durée limitée et à usage unique, sans table de jetons.
-- **E-mails** : confirmation de réservation, chauffeur affecté (client et chauffeur), annulation, facture, rappel de course, relance de facture. Envoi asynchrone via Messenger.
+- **E-mails** : confirmation de réservation, chauffeur affecté (client et chauffeur), annulation, facture, avoir, rappel de course, relance de facture. Envoi asynchrone via Messenger.
 - **API REST** (`/api/v1`) : jetons d'accès créés depuis « Mon compte » (stockés hachés, révocables, avec expiration), réservation, liste paginée, détail, annulation. Erreurs au format `application/problem+json`, documentation OpenAPI interactive sur `/api/doc`.
 - **Sécurité** : trois profils (`ROLE_ADMIN` sur `/admin`, `ROLE_DRIVER` sur `/chauffeur`, `ROLE_CUSTOMER` sur `/mon-compte`), droits par course et par facture, protection CSRF sur toutes les actions, limitation des tentatives de connexion et des demandes de réinitialisation.
 
@@ -104,14 +106,14 @@ Le site doit être servi en HTTPS (TLS terminé devant nginx, qui transmet `X-Fo
 ```
 src/
 ├── Shared/      Money : montant en centimes, immuable
-├── Pricing/     Strategy (PricingPolicy taggées + PricingResolver) et décorateur de journalisation
-├── Entity/        Customer, Driver, Ride (+ RideStatus), Invoice, Payment, User
-├── Booking/       RideBooker, RideWorkflow, RideReminders, événements RideBooked/Assigned/Started/Cancelled/Completed
+├── Pricing/     Strategy (PricingPolicy taggées + PricingResolver), décorateurs de gamme et de journalisation
+├── Entity/        Customer, Driver, Vehicle (+ VehicleCategory), Ride (+ RideStatus), Invoice, CreditNote, Payment, User
+├── Booking/       RideBooker, RideWorkflow (+ RideMarkingStore), RideReminders, événements RideBooked/Assigned/Started/Cancelled/Completed
 ├── Planning/      WeekPlanning : grille hebdomadaire calculée sans base de données
 ├── Reporting/     Statistiques mensuelles et par chauffeur
 ├── Geo/           AddressSearch et RoutePlanner, implémentés par Geoplateforme (HttpClient + cache)
 ├── Api/           DTO de requête et vues JSON (les entités ne sont jamais sérialisées)
-├── Billing/       InvoiceIssuer, numérotation, PaymentRecorder, InvoicePdf (Dompdf), InvoiceReminders, OnlinePayment/ (Stripe)
+├── Billing/       InvoiceIssuer, CreditNoteIssuer, numérotation, PaymentRecorder, PaymentRefunder, InvoicePdf (Dompdf), InvoiceReminders, OnlinePayment/ (Stripe)
 ├── Accounting/    Period et exports CSV (factures, encaissements, journal des ventes)
 ├── Scheduling/    MainSchedule (Symfony Scheduler) et ses messages
 ├── Realtime/      RideTopics et RideUpdatePublisher (Mercure, Turbo Streams)
@@ -122,7 +124,10 @@ src/
 └── Command/       app:user:create, app:api-token:create, app:demo:load
 ```
 
-- **Les règles métier vivent dans le domaine.** `Ride` refuse lui-même les transitions invalides, et `Invoice` refuse une course non terminée.
+- **Le cycle de vie d'une course est déclaré une seule fois.** La machine à états `ride` (`config/packages/workflow.yaml`, places tirées de l'enum `RideStatus`) décide des transitions possibles pour `RideWorkflow`, le voter d'annulation et les templates (`workflow_can()`). Un *marking store* dédié applique la transition par les méthodes de l'entité, qui gardent leurs propres règles (chauffeur actif, véhicule de la bonne gamme). Diagramme : `bin/console workflow:dump ride --dump-format=mermaid`.
+- **Les règles métier vivent dans le domaine.** `Invoice` refuse une course non terminée, un paiement sur une facture annulée, une seconde annulation ; `Payment` ne se rembourse qu'une fois, et seulement après un avoir.
+- **La gamme est une majoration, pas une règle de tarif.** Les `PricingPolicy` choisissent le prix de base (la première qui s'applique l'emporte) ; `VehicleCategoryPricing` décore le calculateur pour majorer n'importe lequel de ces prix.
+- **Une facture annulée reste une pièce comptable.** L'avoir copie ses montants et ses données client ; les statistiques ignorent les factures annulées et les paiements remboursés, les exports les contre-passent.
 - **La facturation est découplée de la réservation.** `RideWorkflow` publie `RideCompleted` sans rien savoir de la facturation. La clôture et l'émission de la facture se font dans la même transaction.
 - **Les e-mails ne ralentissent pas les pages.** Les événements métier mettent un message en file (transport Doctrine, dans la même transaction), un worker l'envoie ensuite.
 - **Une facture se protège elle-même.** `Invoice::recordPayment()` refuse un montant nul ou supérieur au reste à payer.

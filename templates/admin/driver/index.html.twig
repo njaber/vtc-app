@@ -14,13 +14,14 @@
         {% else %}
             <div class="table-wrap">
                 <table class="table">
-                    <thead><tr><th>Nom</th><th>Véhicule</th><th>Immatriculation</th><th>Carte VTC</th><th>Téléphone</th><th>État</th></tr></thead>
+                    <thead><tr><th>Nom</th><th>Véhicule</th><th>Gamme</th><th>Immatriculation</th><th>Carte VTC</th><th>Téléphone</th><th>État</th></tr></thead>
                     <tbody>
                         {% for driver in drivers %}
                             <tr class="{{ driver.active ? '' : 'is-muted' }}">
                                 <td><a href="{{ path('driver_show', {id: driver.id}) }}">{{ driver.fullName }}</a></td>
-                                <td>{{ driver.vehicleModel }}</td>
-                                <td class="mono">{{ driver.licensePlate }}</td>
+                                <td>{{ driver.vehicle.model ?? '—' }}</td>
+                                <td>{{ driver.vehicle ? driver.vehicle.category.label : '—' }}</td>
+                                <td class="mono">{{ driver.vehicle.licensePlate ?? '—' }}</td>
                                 <td class="mono">{{ driver.vtcCardNumber }}</td>
                                 <td class="nowrap">{{ driver.phone }}</td>
                                 <td><span class="badge {{ driver.active ? 'badge--completed' : 'badge--cancelled' }}">{{ driver.active ? 'Actif' : 'Inactif' }}</span></td>

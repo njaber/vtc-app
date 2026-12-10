@@ -23,6 +23,7 @@ class PaymentRepository extends ServiceEntityRepository
     {
         return (int) $this->createQueryBuilder('p')
             ->select('COALESCE(SUM(p.amountCents), 0)')
+            ->andWhere('p.refundedAt IS NULL')
             ->andWhere('p.paidAt >= :from AND p.paidAt < :to')
             ->setParameter('from', $from)
             ->setParameter('to', $to)
@@ -31,13 +32,13 @@ class PaymentRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return array<string, int> collected cents by month (Y-m)
+     * @return array<string, int> collected cents by month (Y-m), refunded payments excluded
      */
     public function monthlyCollectedCents(\DateTimeImmutable $from, \DateTimeImmutable $to): array
     {
         $rows = $this->getEntityManager()->getConnection()->fetchAllKeyValue(
             "SELECT to_char(date_trunc('month', paid_at), 'YYYY-MM'), SUM(amount_cents)
-             FROM payment WHERE paid_at >= :from AND paid_at < :to GROUP BY 1",
+             FROM payment WHERE refunded_at IS NULL AND paid_at >= :from AND paid_at < :to GROUP BY 1",
             ['from' => $from->format('Y-m-d H:i:s'), 'to' => $to->format('Y-m-d H:i:s')],
         );
 
@@ -61,6 +62,23 @@ class PaymentRepository extends ServiceEntityRepository
             ->setParameter('from', $from)
             ->setParameter('to', $to)
             ->orderBy('p.paidAt', \SortDirection::Ascending)
+            ->addOrderBy('p.id', \SortDirection::Ascending)
+            ->getQuery()
+            ->toIterable();
+    }
+
+    /**
+     * @return iterable<array{refundedAt: ?\DateTimeImmutable, amountCents: int, method: PaymentMethod, refundReference: ?string, number: string, billedName: string}>
+     */
+    public function iterateRefundedBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): iterable
+    {
+        return $this->createQueryBuilder('p')
+            ->select('p.refundedAt', 'p.amountCents', 'p.method', 'p.refundReference', 'i.number', 'i.billedName')
+            ->join('p.invoice', 'i')
+            ->andWhere('p.refundedAt >= :from AND p.refundedAt < :to')
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->orderBy('p.refundedAt', \SortDirection::Ascending)
             ->addOrderBy('p.id', \SortDirection::Ascending)
             ->getQuery()
             ->toIterable();

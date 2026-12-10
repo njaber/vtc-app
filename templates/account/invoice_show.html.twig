@@ -24,5 +24,12 @@
         <div class="notice no-print"><p>Paiement annulé : rien n'a été débité.</p></div>
     {% endif %}
 
+    {% if invoice.creditNote %}
+        <div class="notice no-print">
+            <p>Cette facture a été annulée le {{ invoice.creditNote.issuedAt|date('d/m/Y') }} par l'avoir <strong class="mono">{{ invoice.creditNote.number }}</strong>.{% if invoice.amountPaid.cents > 0 %} Les sommes réglées vous sont remboursées.{% endif %}</p>
+            <a class="btn" href="{{ path('account_credit_note_pdf', {id: invoice.creditNote.id}) }}" data-turbo="false">Télécharger l'avoir</a>
+        </div>
+    {% endif %}
+
     {{ include('_invoice_document.html.twig') }}
 {% endblock %}

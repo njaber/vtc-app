@@ -6,11 +6,13 @@ namespace App\Form;
 
 use App\Booking\RideBooking;
 use App\Entity\Customer;
+use App\Entity\VehicleCategory;
 use App\Repository\CustomerRepository;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
+use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
@@ -49,7 +51,12 @@ final class RideBookingType extends AbstractType
                 'attr' => ['step' => '0.1', 'min' => '0.1'],
             ])
             ->add('toAirport', CheckboxType::class, ['label' => 'Transfert aéroport (forfait)', 'required' => false])
-            ->add('passengers', IntegerType::class, ['label' => 'Passagers', 'attr' => ['min' => 1, 'max' => 8]])
+            ->add('vehicleCategory', EnumType::class, [
+                'label' => 'Gamme de véhicule',
+                'class' => VehicleCategory::class,
+                'choice_label' => static fn (VehicleCategory $category) => \sprintf('%s (%d places)', $category->label(), $category->seats()),
+            ])
+            ->add('passengers', IntegerType::class, ['label' => 'Passagers', 'attr' => ['min' => 1, 'max' => VehicleCategory::maxSeats()]])
             ->add('notes', TextareaType::class, ['label' => 'Remarques', 'required' => false]);
     }
 

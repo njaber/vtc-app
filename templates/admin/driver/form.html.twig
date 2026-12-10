@@ -18,10 +18,7 @@
                 {{ form_row(form.phone) }}
             </div>
             {{ form_row(form.vtcCardNumber) }}
-            <div class="grid-2">
-                {{ form_row(form.vehicleModel) }}
-                {{ form_row(form.licensePlate) }}
-            </div>
+            {{ form_row(form.vehicle, {help: 'Seuls les véhicules libres sont proposés. Ajoutez-en depuis la page Véhicules.'}) }}
             {{ form_rest(form) }}
             <div class="actions">
                 <button class="btn btn--primary" type="submit">Enregistrer</button>

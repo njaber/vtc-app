@@ -42,4 +42,14 @@ final class AccountingTest extends TestCase
         self::assertSame(['25,16', '', ''], array_column($lines, 5));
         self::assertSame(['', '22,87', '2,29'], array_column($lines, 6));
     }
+
+    public function testCreditNoteLinesReverseTheInvoice(): void
+    {
+        $lines = AccountingExports::journalLines('A-2026-00001', new \DateTimeImmutable('2026-12-28'), 'Claire Martin', Money::fromCents(2516), 10, creditNote: true);
+
+        self::assertSame(['411000', '706000', '445710'], array_column($lines, 3));
+        self::assertSame(['', '22,87', '2,29'], array_column($lines, 5));
+        self::assertSame(['25,16', '', ''], array_column($lines, 6));
+        self::assertStringStartsWith('Avoir A-2026-00001', $lines[0][4]);
+    }
 }

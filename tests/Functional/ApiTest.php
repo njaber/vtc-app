@@ -92,6 +92,28 @@ final class ApiTest extends AppWebTestCase
         self::assertSame('distanceKm', $this->value('[violations][2][propertyPath]'));
     }
 
+    public function testBookAVanForSixPassengers(): void
+    {
+        $user = $this->customerUser();
+        $booking = [
+            'pickupAddress' => '3 place de la Bastille, Paris',
+            'dropoffAddress' => 'Montreuil',
+            'pickupAt' => new \DateTimeImmutable('+3 days')->format(\DATE_ATOM),
+            'distanceKm' => 12,
+            'passengers' => 6,
+        ];
+
+        $this->api('POST', '/api/v1/courses', $user, $booking);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('passengers', $this->value('[violations][0][propertyPath]'));
+
+        $this->api('POST', '/api/v1/courses', $user, $booking + ['vehicleCategory' => 'van']);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('van', $this->value('[vehicleCategory]'));
+        self::assertSame('Van', $this->value('[vehicleCategoryLabel]'));
+        self::assertSame(3458, $this->value('[price][cents]'));
+    }
+
     public function testUnverifiedCustomerCannotBook(): void
     {
         $user = $this->customerUser(verified: false);
