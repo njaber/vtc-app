@@ -16,8 +16,10 @@ use App\Notification\Message\AccountEmailType;
 use App\Notification\Message\RideNotificationType;
 use App\Notification\Message\SendAccountEmail;
 use App\Notification\Message\SendCreditNote;
+use App\Notification\Message\SendDriverStatement;
 use App\Notification\Message\SendInvoice;
 use App\Notification\Message\SendRideNotification;
+use App\Payroll\Event\DriverStatementIssued;
 use App\Rating\Event\RatingRequestDue;
 use App\Security\Event\CustomerRegistered;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -33,6 +35,10 @@ final readonly class QueueNotifications
     #[AsEventListener]
     public function onRideBooked(RideBooked $event): void
     {
+        if (null !== $event->ride->getSeries()) {
+            return;
+        }
+
         $this->queue($event->ride, RideNotificationType::Booked);
     }
 
@@ -52,6 +58,12 @@ final readonly class QueueNotifications
     public function onInvoiceIssued(InvoiceIssued $event): void
     {
         $this->bus->dispatch(new SendInvoice((int) $event->invoice->getId()));
+    }
+
+    #[AsEventListener]
+    public function onDriverStatementIssued(DriverStatementIssued $event): void
+    {
+        $this->bus->dispatch(new SendDriverStatement((int) $event->statement->getId()));
     }
 
     #[AsEventListener]

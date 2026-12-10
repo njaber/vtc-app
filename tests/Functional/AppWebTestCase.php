@@ -26,7 +26,7 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $this->client = static::createClient();
         $this->entityManager()->getConnection()
-            ->executeStatement('TRUNCATE api_token, payment, promo_code, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle RESTART IDENTITY CASCADE');
+            ->executeStatement('TRUNCATE api_token, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle RESTART IDENTITY CASCADE');
     }
 
     protected function entityManager(): EntityManagerInterface
@@ -80,7 +80,7 @@ abstract class AppWebTestCase extends WebTestCase
         return $driver;
     }
 
-    protected function bookRide(Customer $customer, string $pickupAt = '+1 day', float $distanceKm = 12, VehicleCategory $category = VehicleCategory::Standard): Ride
+    protected function bookRide(Customer $customer, string $pickupAt = '+1 day', float $distanceKm = 12, VehicleCategory $category = VehicleCategory::Standard, bool $toAirport = false): Ride
     {
         $booking = new RideBooking();
         $booking->customer = $customer;
@@ -89,6 +89,7 @@ abstract class AppWebTestCase extends WebTestCase
         $booking->pickupAt = new \DateTimeImmutable($pickupAt);
         $booking->distanceKm = $distanceKm;
         $booking->vehicleCategory = $category;
+        $booking->toAirport = $toAirport;
 
         return static::getContainer()->get(RideBooker::class)->book($booking);
     }

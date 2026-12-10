@@ -12,6 +12,7 @@ final readonly class Trip
         public float $distanceKm,
         public bool $toAirport = false,
         public VehicleCategory $category = VehicleCategory::Standard,
+        public ?\DateTimeImmutable $pickupAt = null,
     ) {
         if ($distanceKm <= 0) {
             throw new \InvalidArgumentException('La distance doit être positive.');

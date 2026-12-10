@@ -1,0 +1,23 @@
+{% if statements is empty %}
+    <p class="empty">Aucun relevé pour le moment.</p>
+{% else %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Numéro</th><th>Mois</th>{% if show_driver %}<th>Chauffeur</th>{% endif %}<th class="num">Courses</th><th class="num">HT</th><th class="num">Commission</th><th class="num">Part chauffeur</th><th></th></tr></thead>
+            <tbody>
+                {% for statement in statements %}
+                    <tr>
+                        <td class="mono">{{ statement.number }}</td>
+                        <td class="nowrap">{{ statement.monthLabel }}</td>
+                        {% if show_driver %}<td><a href="{{ path('driver_show', {id: statement.driver.id}) }}">{{ statement.driverName }}</a></td>{% endif %}
+                        <td class="num">{{ statement.rideCount }}</td>
+                        <td class="num nowrap">{{ statement.net.format }}</td>
+                        <td class="num nowrap">−{{ statement.commission.format }}</td>
+                        <td class="num nowrap"><strong>{{ statement.earnings.format }}</strong></td>
+                        <td><a class="btn btn--small" href="{{ path(pdf_route, {id: statement.id}) }}" data-turbo="false">PDF</a></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}

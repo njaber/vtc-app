@@ -6,9 +6,13 @@ namespace App\Scheduling;
 
 use App\Billing\InvoiceReminders;
 use App\Billing\MonthlyInvoicing;
+use App\Booking\RecurringRides;
 use App\Booking\RideReminders;
+use App\Payroll\DriverStatements;
 use App\Rating\RatingRequests;
 use App\Repository\ApiTokenRepository;
+use App\Scheduling\Message\GenerateRecurringRides;
+use App\Scheduling\Message\IssueDriverStatements;
 use App\Scheduling\Message\IssueMonthlyInvoices;
 use App\Scheduling\Message\PurgeExpiredApiTokens;
 use App\Scheduling\Message\SendInvoiceReminders;
@@ -24,6 +28,8 @@ final readonly class ScheduledTasksHandler
         private RideReminders $rideReminders,
         private InvoiceReminders $invoiceReminders,
         private MonthlyInvoicing $monthlyInvoicing,
+        private DriverStatements $driverStatements,
+        private RecurringRides $recurringRides,
         private RatingRequests $ratingRequests,
         private ApiTokenRepository $apiTokens,
         private ClockInterface $clock,
@@ -41,6 +47,19 @@ final readonly class ScheduledTasksHandler
     public function issueMonthlyInvoices(IssueMonthlyInvoices $message): void
     {
         $this->logger->info('{count} facture(s) mensuelle(s) émise(s).', ['count' => \count($this->monthlyInvoicing->issueForPastMonths())]);
+    }
+
+    #[AsMessageHandler]
+    public function generateRecurringRides(GenerateRecurringRides $message): void
+    {
+        $this->logger->info('{count} course(s) récurrente(s) créée(s).', ['count' => $this->recurringRides->generateDue()]);
+    }
+
+    #[AsMessageHandler]
+    public function issueDriverStatements(IssueDriverStatements $message): void
+    {
+        $issued = $this->driverStatements->issueForMonth($this->driverStatements->previousMonth());
+        $this->logger->info('{count} relevé(s) chauffeur émis.', ['count' => \count($issued)]);
     }
 
     #[AsMessageHandler]

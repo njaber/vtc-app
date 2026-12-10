@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Booking\InvalidRideTransition;
+use App\Pricing\AppliedSurcharge;
+use App\Pricing\TimeSurcharge;
 use App\Pricing\Trip;
 use App\Rating\InvalidRating;
 use App\Rating\RideRating;
@@ -103,6 +105,15 @@ class Ride
     #[ORM\Column(options: ['default' => 0])]
     private int $discountCents = 0;
 
+    #[ORM\ManyToOne]
+    private ?RideSeries $series = null;
+
+    #[ORM\Column(length: 10, nullable: true, enumType: TimeSurcharge::class)]
+    private ?TimeSurcharge $timeSurcharge = null;
+
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $timeSurchargePercent = null;
+
     public function __construct(
         Customer $customer,
         string $pickupAddress,
@@ -114,7 +125,12 @@ class Ride
         int $passengers = 1,
         ?string $notes = null,
         ?PromoCode $promoCode = null,
+        ?AppliedSurcharge $surcharge = null,
+        ?RideSeries $series = null,
     ) {
+        $this->series = $series;
+        $this->timeSurcharge = $surcharge?->kind;
+        $this->timeSurchargePercent = $surcharge?->percent;
         $discount = $promoCode?->discountOn($price) ?? Money::zero();
 
         $this->customer = $customer;
@@ -243,6 +259,18 @@ class Ride
     public function getDiscount(): Money
     {
         return Money::fromCents($this->discountCents);
+    }
+
+    public function getTimeSurcharge(): ?AppliedSurcharge
+    {
+        return null === $this->timeSurcharge || null === $this->timeSurchargePercent
+            ? null
+            : new AppliedSurcharge($this->timeSurcharge, $this->timeSurchargePercent);
+    }
+
+    public function getSeries(): ?RideSeries
+    {
+        return $this->series;
     }
 
     public function getPromoCode(): ?PromoCode

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Billing;
 
 use App\Entity\CreditNote;
+use App\Entity\DriverStatement;
 use App\Entity\Invoice;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -35,6 +36,16 @@ final readonly class InvoicePdf
     public function creditNoteFilename(CreditNote $creditNote): string
     {
         return \sprintf('avoir-%s.pdf', $creditNote->getNumber());
+    }
+
+    public function renderDriverStatement(DriverStatement $statement): string
+    {
+        return $this->pdf('pdf/driver_statement.html.twig', ['statement' => $statement]);
+    }
+
+    public function driverStatementFilename(DriverStatement $statement): string
+    {
+        return \sprintf('releve-%s.pdf', $statement->getNumber());
     }
 
     /**

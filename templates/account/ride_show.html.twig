@@ -29,6 +29,8 @@
                 <dt>Gamme</dt><dd>{{ ride.vehicleCategory.label }}</dd>
                 <dt>Passagers</dt><dd>{{ ride.passengers }}</dd>
                 <dt>Prix</dt><dd><strong>{{ ride.price.format }}</strong> {{ ride.toAirport ? '(forfait aéroport)' : '' }}</dd>
+                {% if ride.series %}<dt>Trajet régulier</dt><dd>{{ ride.series.describeSchedule }}</dd>{% endif %}
+                {% if ride.timeSurcharge %}<dt>Majoration</dt><dd>{{ ride.timeSurcharge.label }}</dd>{% endif %}
                 {% if ride.discount.cents > 0 %}<dt>Remise</dt><dd>{{ ride.promoCode.code }} : −{{ ride.discount.format }} <span class="muted">(prix catalogue {{ ride.listPrice.format }})</span></dd>{% endif %}
             </dl>
         </section>

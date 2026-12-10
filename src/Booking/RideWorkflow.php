@@ -18,7 +18,7 @@ use Symfony\Component\Workflow\WorkflowInterface;
 
 final readonly class RideWorkflow
 {
-    private const string DRIVER_MARGIN = 'PT90M';
+    public const string DRIVER_MARGIN = 'PT90M';
 
     public function __construct(
         private WorkflowInterface $rideStateMachine,

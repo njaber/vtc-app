@@ -6,6 +6,7 @@ namespace App\Notification;
 
 use App\Billing\InvoicePdf;
 use App\Entity\CreditNote;
+use App\Entity\DriverStatement;
 use App\Entity\Invoice;
 use App\Entity\Ride;
 use App\Entity\User;
@@ -34,6 +35,22 @@ final readonly class Mailer
             RideNotificationType::Reminder => $this->sendReminder($ride),
             RideNotificationType::RatingRequest => $this->sendRatingRequest($ride),
         };
+    }
+
+    public function sendDriverStatement(DriverStatement $statement): void
+    {
+        $driver = $statement->getDriver();
+        if (null === $driver->getEmail()) {
+            return;
+        }
+
+        $this->send(
+            new Address($driver->getEmail(), $driver->getFullName()),
+            \sprintf('Votre relevé de %s', $statement->getMonthLabel()),
+            'email/driver_statement.html.twig',
+            ['statement' => $statement],
+            [$this->invoicePdf->driverStatementFilename($statement) => $this->invoicePdf->renderDriverStatement($statement)],
+        );
     }
 
     public function sendInvoice(Invoice $invoice): void

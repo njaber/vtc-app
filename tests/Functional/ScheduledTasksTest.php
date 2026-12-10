@@ -12,6 +12,8 @@ use App\Entity\Ride;
 use App\Entity\User;
 use App\Repository\ApiTokenRepository;
 use App\Scheduling\MainSchedule;
+use App\Scheduling\Message\GenerateRecurringRides;
+use App\Scheduling\Message\IssueDriverStatements;
 use App\Scheduling\Message\IssueMonthlyInvoices;
 use App\Scheduling\Message\PurgeExpiredApiTokens;
 use App\Scheduling\Message\SendInvoiceReminders;
@@ -39,7 +41,7 @@ final class ScheduledTasksTest extends AppWebTestCase
             $schedule->getRecurringMessages(),
         );
 
-        self::assertSame([SendRideReminders::class, IssueMonthlyInvoices::class, SendInvoiceReminders::class, SendRatingRequests::class, PurgeExpiredApiTokens::class], $messages);
+        self::assertSame([SendRideReminders::class, GenerateRecurringRides::class, IssueMonthlyInvoices::class, IssueDriverStatements::class, SendInvoiceReminders::class, SendRatingRequests::class, PurgeExpiredApiTokens::class], $messages);
     }
 
     public function testRideRemindersAreSentOnceForTomorrowRides(): void

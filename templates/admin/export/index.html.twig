@@ -33,6 +33,10 @@
                     <strong>Journal des ventes</strong>
                     <span>Écritures équilibrées par facture : {{ constant('App\\Accounting\\AccountingExports::CUSTOMERS_ACCOUNT') }} au débit, {{ constant('App\\Accounting\\AccountingExports::REVENUE_ACCOUNT') }} et {{ constant('App\\Accounting\\AccountingExports::VAT_ACCOUNT') }} au crédit.</span>
                 </button>
+                <button class="export" type="submit" formaction="{{ path('export_download', {type: 'releves-chauffeurs'}) }}">
+                    <strong>Relevés chauffeurs</strong>
+                    <span>Une ligne par relevé mensuel : courses, HT, commission de la plateforme et part chauffeur.</span>
+                </button>
             </div>
         </form>
         <p class="muted">Fichiers CSV séparés par des points-virgules, encodés en UTF-8 avec BOM, montants à virgule : ils s'ouvrent directement dans Excel ou LibreOffice.</p>

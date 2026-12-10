@@ -48,6 +48,14 @@ class DriverRepository extends ServiceEntityRepository
     }
 
     /**
+     * @return list<Driver>
+     */
+    public function findActiveFor(VehicleCategory $category): array
+    {
+        return $this->activeQueryBuilder($category)->getQuery()->getResult();
+    }
+
+    /**
      * @return list<array{driver: Driver, rides: int, revenueCents: int, rating: ?float}>
      */
     public function performanceBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): array

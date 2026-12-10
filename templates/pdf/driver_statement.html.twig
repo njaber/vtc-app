@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Relevé {{ statement.number }}</title>
+    <style>
+        @page { margin: 32px 40px; }
+        body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; color: #111827; }
+        table { width: 100%; border-collapse: collapse; }
+        .muted { color: #6b7280; }
+        .logo { display: inline-block; background: #facc15; border-radius: 4px; padding: 1px 7px; font-weight: bold; }
+        .brand { font-size: 14pt; font-weight: bold; }
+        .title { font-size: 18pt; font-weight: bold; text-align: right; }
+        .right { text-align: right; white-space: nowrap; }
+        .header td { vertical-align: top; }
+        .driver { margin: 24px 0 18px; }
+        .lines th { text-align: left; font-size: 8pt; text-transform: uppercase; color: #6b7280; border-bottom: 1px solid #d1d5db; padding: 5px 3px; }
+        .lines td { padding: 6px 3px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+        .totals { width: 50%; margin: 16px 0 0 50%; }
+        .totals td { padding: 4px; }
+        .grand td { border-top: 1px solid #111827; font-weight: bold; font-size: 11.5pt; padding-top: 8px; }
+        .terms { margin-top: 28px; font-size: 8pt; color: #6b7280; }
+    </style>
+</head>
+<body>
+    <table class="header">
+        <tr>
+            <td>
+                <p class="brand"><span class="logo">V</span> {{ company.name }}</p>
+                <p class="muted">{{ company.address }}<br>{{ company.email }}</p>
+            </td>
+            <td class="right">
+                <p class="title">Relevé chauffeur</p>
+                <p><strong>{{ statement.number }}</strong><br>Courses de {{ statement.monthLabel }}<br>Émis le {{ statement.issuedAt|date('d/m/Y') }}</p>
+            </td>
+        </tr>
+    </table>
+
+    <div class="driver">
+        <p class="muted">Chauffeur</p>
+        <p><strong>{{ statement.driverName }}</strong>{% if statement.driver.vtcCardNumber %}<br>Carte VTC {{ statement.driver.vtcCardNumber }}{% endif %}</p>
+    </div>
+
+    <table class="lines">
+        <thead><tr><th>Course</th><th>Terminée le</th><th>Trajet</th><th class="right">TTC</th><th class="right">HT</th><th class="right">Commission</th><th class="right">Part chauffeur</th></tr></thead>
+        <tbody>
+            {% for line in statement.lines %}
+                <tr>
+                    <td>{{ line.reference }}</td>
+                    <td>{{ line.completedAt|date('d/m H:i') }}</td>
+                    <td>{{ line.route }}</td>
+                    <td class="right">{{ line.gross.format }}</td>
+                    <td class="right">{{ line.net.format }}</td>
+                    <td class="right">−{{ line.commission.format }}</td>
+                    <td class="right">{{ line.earnings.format }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <table class="totals">
+        <tr><td class="muted">{{ statement.rideCount }} course{{ statement.rideCount > 1 ? 's' }}, encaissé TTC</td><td class="right">{{ statement.gross.format }}</td></tr>
+        <tr><td class="muted">Chiffre d'affaires HT</td><td class="right">{{ statement.net.format }}</td></tr>
+        <tr><td class="muted">Commission de la plateforme ({{ statement.commissionRate }} % du HT)</td><td class="right">−{{ statement.commission.format }}</td></tr>
+        <tr class="grand"><td>Part chauffeur</td><td class="right">{{ statement.earnings.format }}</td></tr>
+    </table>
+
+    <p class="terms">La part chauffeur est calculée sur le prix hors taxes de chaque course terminée dans le mois, après déduction de la commission de la plateforme. Les courses dont la facture a été annulée par un avoir ne sont pas reprises.</p>
+</body>
+</html>

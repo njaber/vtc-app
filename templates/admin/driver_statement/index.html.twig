@@ -1,0 +1,16 @@
+{% extends 'admin/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}Relevés chauffeurs{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Relevés chauffeurs</h1>
+        {{ ui.post_button(path('driver_statement_issue'), 'Émettre les relevés de ' ~ previousMonth|date('m/Y'), 'driver-statements-issue', 'btn btn--primary') }}
+    </header>
+
+    <div class="card">
+        <p class="muted">Chaque chauffeur reçoit le 1<sup>er</sup> du mois, à 7 h, le relevé du mois écoulé : ses courses terminées, le chiffre d'affaires HT, la commission de la plateforme et sa part. Les courses dont la facture a été annulée ne sont pas reprises.</p>
+        {{ include('_driver_statements_table.html.twig', {pdf_route: 'driver_statement_pdf', show_driver: true}) }}
+    </div>
+{% endblock %}
