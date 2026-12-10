@@ -44,6 +44,16 @@
                                         <strong>{{ ride.pickupAt|date('H:i') }}</strong> {{ ride.reference }}
                                         <span>{{ ride.customer.fullName }}</span>
                                     </a>
+                                    {% if row.driver is null and workflow_can(ride, 'assign') %}
+                                        {% set best = driver_suggestions(ride, 1)|first %}
+                                        {% if best %}
+                                            <form method="post" action="{{ path('ride_assign_suggested', {id: ride.id, driver: best.driver.id}) }}" class="slot__suggest" title="{{ best.reasons|join(' · ') }}">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('ride-action') }}" data-controller="csrf-protection">
+                                                <input type="hidden" name="from" value="planning">
+                                                <button type="submit" class="btn btn--small">→ {{ best.driver.firstName }} {{ best.driver.lastName|first }}.</button>
+                                            </form>
+                                        {% endif %}
+                                    {% endif %}
                                 {% endfor %}
                             </td>
                         {% endfor %}

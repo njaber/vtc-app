@@ -19,3 +19,5 @@ framework:
             - business-invoice
             - promo-code-toggle
             - ride-position
+            - driver-statements-issue
+            - ride-series

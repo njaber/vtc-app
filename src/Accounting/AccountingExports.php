@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Accounting;
 
 use App\Repository\CreditNoteRepository;
+use App\Repository\DriverStatementRepository;
 use App\Repository\InvoiceRepository;
 use App\Repository\PaymentRepository;
 use App\Shared\Money;
@@ -20,7 +21,38 @@ final readonly class AccountingExports
         private InvoiceRepository $invoices,
         private CreditNoteRepository $creditNotes,
         private PaymentRepository $payments,
+        private DriverStatementRepository $driverStatements,
     ) {
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function driverStatementHeader(): array
+    {
+        return ['Numéro', 'Mois', 'Chauffeur', 'Carte VTC', 'Courses', 'TTC', 'HT', 'Taux commission', 'Commission', 'Part chauffeur', 'Émis le'];
+    }
+
+    /**
+     * @return iterable<list<string>>
+     */
+    public function driverStatements(Period $period): iterable
+    {
+        foreach ($this->driverStatements->iterateForMonthsBetween($period->from, $period->until) as $statement) {
+            yield [
+                $statement->getNumber(),
+                $statement->getMonth()->format('m/Y'),
+                $statement->getDriverName(),
+                (string) $statement->getDriver()->getVtcCardNumber(),
+                (string) $statement->getRideCount(),
+                self::amount($statement->getGross()),
+                self::amount($statement->getNet()),
+                $statement->getCommissionRate().' %',
+                self::amount($statement->getCommission()),
+                self::amount($statement->getEarnings()),
+                $statement->getIssuedAt()->format('d/m/Y'),
+            ];
+        }
     }
 
     /**

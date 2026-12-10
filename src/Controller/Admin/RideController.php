@@ -17,6 +17,7 @@ use App\Promotion\InvalidPromoCode;
 use App\Repository\CustomerRepository;
 use App\Repository\RideRepository;
 use Psr\Clock\ClockInterface;
+use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
@@ -102,6 +103,20 @@ final class RideController extends AbstractController
         $driver = $form->get('driver')->getData();
 
         return $this->applyTransition(fn () => $this->workflow->assign($ride, $driver), \sprintf('Course affectée à %s.', $driver->getFullName()), 'ride_show', ['id' => $ride->getId()]);
+    }
+
+    #[Route('/{id}/affecter/{driver}', name: 'ride_assign_suggested', requirements: ['id' => Requirement::DIGITS, 'driver' => Requirement::DIGITS], methods: ['POST'])]
+    public function assignSuggested(Request $request, Ride $ride, #[MapEntity(id: 'driver')] Driver $driver): Response
+    {
+        $this->denyUnlessValidRideToken($request);
+        $redirect = 'planning' === $request->getPayload()->getString('from') ? 'planning_index' : 'ride_show';
+
+        return $this->applyTransition(
+            fn () => $this->workflow->assign($ride, $driver),
+            \sprintf('Course %s affectée à %s.', $ride->getReference(), $driver->getFullName()),
+            $redirect,
+            'ride_show' === $redirect ? ['id' => $ride->getId()] : [],
+        );
     }
 
     #[Route('/{id}/demarrer', name: 'ride_start', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]

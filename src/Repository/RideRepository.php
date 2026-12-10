@@ -8,6 +8,7 @@ use App\Entity\BusinessAccount;
 use App\Entity\Customer;
 use App\Entity\Driver;
 use App\Entity\Ride;
+use App\Entity\RideSeries;
 use App\Entity\RideStatus;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -259,5 +260,81 @@ class RideRepository extends ServiceEntityRepository
         }
 
         return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * @return list<Ride>
+     */
+    public function findPayableForDriver(Driver $driver, \DateTimeImmutable $from, \DateTimeImmutable $until): array
+    {
+        return $this->createQueryBuilder('r')
+            ->leftJoin('r.invoice', 'i')
+            ->andWhere('r.driver = :driver')
+            ->andWhere('r.status = :completed')
+            ->andWhere('r.completedAt >= :from')
+            ->andWhere('r.completedAt < :until')
+            ->andWhere('i.id IS NULL OR i.creditNote IS NULL')
+            ->setParameter('driver', $driver)
+            ->setParameter('completed', RideStatus::Completed)
+            ->setParameter('from', $from)
+            ->setParameter('until', $until)
+            ->orderBy('r.completedAt')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return list<Driver>
+     */
+    public function findDriversWithCompletedRidesBetween(\DateTimeImmutable $from, \DateTimeImmutable $until): array
+    {
+        return $this->getEntityManager()->createQueryBuilder()
+            ->select('d')
+            ->from(Driver::class, 'd')
+            ->andWhere('EXISTS (SELECT 1 FROM '.Ride::class.' r WHERE r.driver = d AND r.status = :completed AND r.completedAt >= :from AND r.completedAt < :until)')
+            ->setParameter('completed', RideStatus::Completed)
+            ->setParameter('from', $from)
+            ->setParameter('until', $until)
+            ->orderBy('d.lastName')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return list<Ride>
+     */
+    public function findUpcomingInSeries(RideSeries $series, \DateTimeImmutable $after): array
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.series = :series')
+            ->andWhere('r.pickupAt > :after')
+            ->andWhere('r.status IN (:open)')
+            ->setParameter('series', $series)
+            ->setParameter('after', $after)
+            ->setParameter('open', [RideStatus::Booked, RideStatus::Assigned])
+            ->orderBy('r.pickupAt')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @param list<Driver> $drivers
+     *
+     * @return list<Ride>
+     */
+    public function findForDriversBetween(array $drivers, \DateTimeImmutable $from, \DateTimeImmutable $until): array
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.driver IN (:drivers)')
+            ->andWhere('r.pickupAt >= :from')
+            ->andWhere('r.pickupAt < :until')
+            ->andWhere('r.status <> :cancelled')
+            ->setParameter('drivers', $drivers)
+            ->setParameter('from', $from)
+            ->setParameter('until', $until)
+            ->setParameter('cancelled', RideStatus::Cancelled)
+            ->orderBy('r.pickupAt')
+            ->getQuery()
+            ->getResult();
     }
 }

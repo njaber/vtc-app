@@ -31,7 +31,7 @@ final class ExportController extends AbstractController
         ]);
     }
 
-    #[Route('/{type}.csv', name: 'export_download', requirements: ['type' => 'factures|paiements|journal-ventes'], methods: ['GET'])]
+    #[Route('/{type}.csv', name: 'export_download', requirements: ['type' => 'factures|paiements|journal-ventes|releves-chauffeurs'], methods: ['GET'])]
     public function download(
         string $type,
         AccountingExports $exports,
@@ -49,6 +49,7 @@ final class ExportController extends AbstractController
         [$header, $rows] = match ($type) {
             'factures' => [AccountingExports::invoiceHeader(), $exports->invoices($period)],
             'paiements' => [AccountingExports::paymentHeader(), $exports->payments($period)],
+            'releves-chauffeurs' => [AccountingExports::driverStatementHeader(), $exports->driverStatements($period)],
             default => [AccountingExports::journalHeader(), $exports->salesJournal($period)],
         };
 

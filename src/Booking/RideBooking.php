@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Booking;
 
 use App\Entity\Customer;
+use App\Entity\RideSeries;
 use App\Entity\VehicleCategory;
 use App\Promotion\UsablePromoCode;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -45,4 +46,6 @@ final class RideBooking
 
     #[UsablePromoCode]
     public ?string $promoCode = null;
+
+    public ?RideSeries $series = null;
 }

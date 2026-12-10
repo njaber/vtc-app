@@ -7,10 +7,13 @@ namespace App\Controller\Admin;
 use App\Entity\Driver;
 use App\Form\AccountAccessType;
 use App\Form\DriverType;
+use App\Payroll\DriverStatements;
 use App\Repository\DriverRepository;
+use App\Repository\DriverStatementRepository;
 use App\Repository\RideRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -49,13 +52,15 @@ final class DriverController extends AbstractController
     }
 
     #[Route('/{id}', name: 'driver_show', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
-    public function show(Driver $driver, RideRepository $rides, UserRepository $users, DriverRepository $drivers): Response
+    public function show(Driver $driver, RideRepository $rides, UserRepository $users, DriverRepository $drivers, DriverStatements $payroll, DriverStatementRepository $statements, ClockInterface $clock): Response
     {
         return $this->render('admin/driver/show.html.twig', [
             'driver' => $driver,
             'rides' => $rides->findForDriver($driver),
             'rating' => $drivers->ratingSummaries()[(int) $driver->getId()] ?? null,
             'reviews' => $rides->findRatedForDriver($driver, 5),
+            'currentEarnings' => $payroll->earnings($driver, $clock->now()),
+            'statements' => $statements->findForDriver($driver),
             'account' => $users->findOneByDriver($driver),
             'accessForm' => $this->createForm(AccountAccessType::class, options: [
                 'action' => $this->generateUrl('driver_access', ['id' => $driver->getId()]),

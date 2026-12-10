@@ -1,0 +1,30 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block title %}Mes relevés{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Mes relevés</h1>
+        <a class="btn btn--ghost" href="{{ path('driver_area_index') }}">Mes courses</a>
+    </header>
+
+    <section class="card">
+        <h2>Mois en cours ({{ currentMonth|date('m/Y') }})</h2>
+        {% if current.rideCount == 0 %}
+            <p class="muted">Aucune course terminée ce mois-ci.</p>
+        {% else %}
+            <dl class="details">
+                <dt>Courses terminées</dt><dd>{{ current.rideCount }}</dd>
+                <dt>Chiffre d'affaires HT</dt><dd>{{ current.net.format }}</dd>
+                <dt>Commission ({{ current.commissionRate }} %)</dt><dd>−{{ current.commission.format }}</dd>
+                <dt>Votre part à ce jour</dt><dd><strong>{{ current.earnings.format }}</strong></dd>
+            </dl>
+            <p class="muted">Provisoire : le relevé définitif est émis au début du mois suivant.</p>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>Relevés émis</h2>
+        {{ include('_driver_statements_table.html.twig', {pdf_route: 'driver_area_statement_pdf', show_driver: false}) }}
+    </section>
+{% endblock %}

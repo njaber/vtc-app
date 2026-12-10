@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 
 export default class extends Controller {
-    static targets = ['distance', 'airport', 'category', 'code', 'output', 'detail'];
+    static targets = ['distance', 'airport', 'category', 'pickupAt', 'code', 'output', 'detail'];
     static values = { url: String };
 
     connect() {
@@ -33,6 +33,9 @@ export default class extends Controller {
         if (this.hasCategoryTarget) {
             params.set('category', this.categoryTarget.value);
         }
+        if (this.hasPickupAtTarget && this.pickupAtTarget.value !== '') {
+            params.set('pickupAt', this.pickupAtTarget.value);
+        }
         if (this.hasCodeTarget && this.codeTarget.value.trim() !== '') {
             params.set('code', this.codeTarget.value.trim());
         }
@@ -45,11 +48,19 @@ export default class extends Controller {
             const data = await response.json();
             if (!response.ok) {
                 this.show('—', '');
-            } else if (data.promoCode) {
-                this.show(data.price, `au lieu de ${data.listPrice} (code ${data.promoCode} : −${data.discount})`);
-            } else {
-                this.show(data.price, data.promoError ?? '');
+                return;
             }
+
+            const details = [];
+            if (data.surcharge) {
+                details.push(data.surcharge.label);
+            }
+            if (data.promoCode) {
+                details.push(`code ${data.promoCode} : −${data.discount}, au lieu de ${data.listPrice}`);
+            } else if (data.promoError) {
+                details.push(data.promoError);
+            }
+            this.show(data.price, details.join(' · '));
         } catch (error) {
             if (error.name !== 'AbortError') {
                 this.show('—', '');

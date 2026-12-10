@@ -35,6 +35,8 @@
                 <dt>Gamme</dt><dd>{{ ride.vehicleCategory.label }}</dd>
                 <dt>Passagers</dt><dd>{{ ride.passengers }}</dd>
                 <dt>Tarif</dt><dd><strong>{{ ride.price.format }}</strong> {{ ride.toAirport ? '(forfait aéroport)' : '' }}</dd>
+                {% if ride.series %}<dt>Trajet régulier</dt><dd>{{ ride.series.describeSchedule }}</dd>{% endif %}
+                {% if ride.timeSurcharge %}<dt>Majoration</dt><dd>{{ ride.timeSurcharge.label }}</dd>{% endif %}
                 {% if ride.discount.cents > 0 %}<dt>Remise</dt><dd><a href="{{ path('promo_code_edit', {id: ride.promoCode.id}) }}">{{ ride.promoCode.code }}</a> : −{{ ride.discount.format }} <span class="muted">(prix catalogue {{ ride.listPrice.format }})</span></dd>{% endif %}
                 {% if ride.notes %}<dt>Remarques</dt><dd>{{ ride.notes|nl2br }}</dd>{% endif %}
             </dl>
@@ -60,6 +62,21 @@
             {% endif %}
 
             {% if workflow_can(ride, 'assign') %}
+                {% set suggestions = driver_suggestions(ride) %}
+                {% if suggestions is not empty %}
+                    <h3 class="suggestions__title">Chauffeurs suggérés</h3>
+                    <ul class="suggestions">
+                        {% for suggestion in suggestions %}
+                            <li>
+                                <div>
+                                    <strong>{{ suggestion.driver.fullName }}</strong>
+                                    <span class="muted">{{ suggestion.reasons|join(' · ') }}</span>
+                                </div>
+                                {{ ui.post_button(path('ride_assign_suggested', {id: ride.id, driver: suggestion.driver.id}), 'Choisir', 'ride-action', 'btn btn--small' ~ (loop.first ? ' btn--primary' : '')) }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
                 {{ form_start(assignForm, {attr: {class: 'assign-form'}}) }}
                     {{ form_row(assignForm.driver) }}
                     <button class="btn btn--primary" type="submit">{{ ride.driver ? 'Changer de chauffeur' : 'Affecter' }}</button>

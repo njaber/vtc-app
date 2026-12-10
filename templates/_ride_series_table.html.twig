@@ -1,0 +1,31 @@
+{% import '_macros.html.twig' as ui %}
+{% if series is empty %}
+    <p class="empty">Aucun trajet régulier.</p>
+{% else %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr>{% if show_customer %}<th>Client</th>{% endif %}<th>Trajet</th><th>Quand</th><th>Période</th><th>État</th><th></th></tr></thead>
+            <tbody>
+                {% for item in series %}
+                    <tr>
+                        {% if show_customer %}<td><a href="{{ path('customer_show', {id: item.customer.id}) }}">{{ item.customer.fullName }}</a></td>{% endif %}
+                        <td>{{ item.pickupAddress }} → {{ item.dropoffAddress }}<br><span class="muted">{{ item.vehicleCategory.label }} · {{ item.passengers }} pass.</span></td>
+                        <td class="nowrap">{{ item.describeSchedule }}</td>
+                        <td class="nowrap">du {{ item.startsOn|date('d/m/Y') }}{% if item.endsOn %}<br>au {{ item.endsOn|date('d/m/Y') }}{% endif %}</td>
+                        <td><span class="badge badge--series-{{ item.status.value }}">{{ item.status.label }}</span></td>
+                        <td class="actions">
+                            {% if item.status.value == 'active' %}
+                                {{ ui.post_button(path(action_route, {id: item.id, action: 'suspendre'}), 'Suspendre', 'ride-series', 'btn btn--small', 'Suspendre ce trajet ? Les courses à venir seront annulées.') }}
+                            {% elseif item.status.value == 'suspended' %}
+                                {{ ui.post_button(path(action_route, {id: item.id, action: 'reprendre'}), 'Reprendre', 'ride-series', 'btn btn--small') }}
+                            {% endif %}
+                            {% if item.status.value != 'ended' %}
+                                {{ ui.post_button(path(action_route, {id: item.id, action: 'terminer'}), 'Terminer', 'ride-series', 'btn btn--small btn--danger', 'Terminer ce trajet ? Les courses à venir seront annulées.') }}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}

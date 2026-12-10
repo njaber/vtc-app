@@ -1,0 +1,14 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    <p>Bonjour {{ statement.driver.firstName }},</p>
+    <p>Voici votre relevé <strong>{{ statement.number }}</strong> pour les courses de {{ statement.monthLabel }}.</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:16px 0;border-collapse:collapse;font-size:14px;">
+        <tr><td style="padding:6px 0;color:#6b7280;">Courses terminées</td><td style="padding:6px 0;text-align:right;">{{ statement.rideCount }}</td></tr>
+        <tr><td style="padding:6px 0;color:#6b7280;">Chiffre d'affaires HT</td><td style="padding:6px 0;text-align:right;">{{ statement.net.format }}</td></tr>
+        <tr><td style="padding:6px 0;color:#6b7280;">Commission ({{ statement.commissionRate }} %)</td><td style="padding:6px 0;text-align:right;">−{{ statement.commission.format }}</td></tr>
+        <tr><td style="padding:8px 0;border-top:1px solid #e5e7eb;"><strong>Votre part</strong></td><td style="padding:8px 0;border-top:1px solid #e5e7eb;text-align:right;"><strong>{{ statement.earnings.format }}</strong></td></tr>
+    </table>
+    <p>Le détail course par course est joint au format PDF.</p>
+    {{ include('email/_button.html.twig', {url: url('driver_area_statements'), label: 'Voir mes relevés'}) }}
+{% endblock %}

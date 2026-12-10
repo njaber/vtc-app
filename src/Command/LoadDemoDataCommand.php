@@ -9,8 +9,10 @@ use App\Billing\MonthlyInvoicing;
 use App\Billing\PaymentData;
 use App\Billing\PaymentRecorder;
 use App\Billing\PaymentRefunder;
+use App\Booking\RecurringRides;
 use App\Booking\RideBooker;
 use App\Booking\RideBooking;
+use App\Booking\RideSeriesRequest;
 use App\Booking\RideWorkflow;
 use App\Entity\BusinessAccount;
 use App\Entity\Customer;
@@ -22,6 +24,7 @@ use App\Entity\Ride;
 use App\Entity\User;
 use App\Entity\Vehicle;
 use App\Entity\VehicleCategory;
+use App\Payroll\DriverStatements;
 use App\Rating\RideRater;
 use App\Security\AccountProvisioner;
 use Doctrine\ORM\EntityManagerInterface;
@@ -54,6 +57,8 @@ final readonly class LoadDemoDataCommand
         private PaymentRefunder $refunder,
         private MonthlyInvoicing $monthlyInvoicing,
         private RideRater $rater,
+        private DriverStatements $payroll,
+        private RecurringRides $recurringRides,
         #[Autowire('%kernel.environment%')]
         private string $environment,
     ) {
@@ -140,6 +145,16 @@ final readonly class LoadDemoDataCommand
         $this->workflow->cancel($rides[4]);
         $this->workflow->assign($rides[6], $drivers[0]);
         $this->workflow->start($rides[6]);
+
+        $commute = new RideSeriesRequest();
+        $commute->pickupAddress = '12 rue de Rivoli, Paris';
+        $commute->dropoffAddress = 'La Défense, Puteaux';
+        $commute->distanceKm = 11.4;
+        $commute->weekdays = [1, 2, 3, 4, 5];
+        $commute->time = new \DateTimeImmutable('08:00');
+        $commute->startsOn = new \DateTimeImmutable('+2 days');
+        $commute->notes = 'Trajet domicile-bureau';
+        $this->recurringRides->create($customers[0], $commute);
 
         $io->success('Données de démonstration chargées.');
         $io->table(['Profil', 'E-mail', 'Mot de passe'], [
@@ -237,6 +252,9 @@ final readonly class LoadDemoDataCommand
         foreach ($this->monthlyInvoicing->issueForPastMonths() as $invoice) {
             $this->payBusinessInvoice($invoice, $today);
         }
+
+        Clock::set(new MockClock($at->setTime(7, 0)));
+        $this->payroll->issueForMonth($at->modify('-1 month'));
     }
 
     private function payBusinessInvoice(Invoice $invoice, \DateTimeImmutable $today): void
@@ -271,7 +289,7 @@ final readonly class LoadDemoDataCommand
     private function purge(): void
     {
         $connection = $this->entityManager->getConnection();
-        $connection->executeStatement('TRUNCATE api_token, payment, promo_code, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
+        $connection->executeStatement('TRUNCATE api_token, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
         $this->entityManager->clear();
     }
 

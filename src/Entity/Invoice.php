@@ -171,6 +171,9 @@ class Invoice
             number_format($ride->getDistanceKm(), 1, ',', ''),
         );
 
+        if (null !== $ride->getTimeSurcharge()) {
+            $description .= ' — '.mb_lcfirst($ride->getTimeSurcharge()->label());
+        }
         if ($ride->getDiscount()->cents > 0) {
             $description .= \sprintf(
                 ' — prix %s, remise %s −%s',

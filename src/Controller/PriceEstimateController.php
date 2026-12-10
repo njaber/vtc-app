@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Entity\VehicleCategory;
 use App\Pricing\PriceCalculator;
+use App\Pricing\TimeSurcharges;
 use App\Pricing\Trip;
 use App\Promotion\PromoCodes;
 use App\Shared\Money;
@@ -18,6 +19,7 @@ final readonly class PriceEstimateController
     public function __construct(
         private PriceCalculator $calculator,
         private PromoCodes $promoCodes,
+        private TimeSurcharges $timeSurcharges,
     ) {
     }
 
@@ -31,12 +33,22 @@ final readonly class PriceEstimateController
         VehicleCategory $category = VehicleCategory::Standard,
         #[MapQueryParameter]
         ?string $code = null,
+        #[MapQueryParameter]
+        ?string $pickupAt = null,
     ): JsonResponse {
         if ($distanceKm <= 0 || $distanceKm > 1000) {
             return new JsonResponse(['error' => 'La distance doit être comprise entre 0 et 1000 km.'], JsonResponse::HTTP_BAD_REQUEST);
         }
 
-        $listPrice = $this->calculator->priceFor(new Trip($distanceKm, $airport, $category));
+        try {
+            $pickup = null === $pickupAt || '' === $pickupAt ? null : new \DateTimeImmutable($pickupAt);
+        } catch (\Exception) {
+            return new JsonResponse(['error' => 'Date de prise en charge invalide.'], JsonResponse::HTTP_BAD_REQUEST);
+        }
+
+        $trip = new Trip($distanceKm, $airport, $category, $pickup);
+        $surcharge = $this->timeSurcharges->forTrip($trip);
+        $listPrice = $this->calculator->priceFor($trip);
         $promoCode = $this->promoCodes->findUsable($code);
         $discount = $promoCode?->discountOn($listPrice) ?? Money::zero();
         $price = $listPrice->subtract($discount);
@@ -52,6 +64,7 @@ final readonly class PriceEstimateController
             'discountInCents' => $discount->cents,
             'discount' => $discount->format(),
             'promoCode' => $promoCode?->getCode(),
+            'surcharge' => null === $surcharge ? null : ['kind' => $surcharge->kind->value, 'percent' => $surcharge->percent, 'label' => $surcharge->label()],
             'promoError' => null !== $code && '' !== trim($code) && null === $promoCode ? 'Code promo non valable.' : null,
         ]);
     }

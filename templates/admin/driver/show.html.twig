@@ -37,6 +37,12 @@
     {% endif %}
 
     <section class="card">
+        <h2>Rémunération</h2>
+        <p>Mois en cours : {{ currentEarnings.rideCount }} course{{ currentEarnings.rideCount > 1 ? 's' }}, part chauffeur provisoire <strong>{{ currentEarnings.earnings.format }}</strong> <span class="muted">(commission {{ currentEarnings.commission.format }})</span>.</p>
+        {{ include('_driver_statements_table.html.twig', {pdf_route: 'driver_statement_pdf', show_driver: false}) }}
+    </section>
+
+    <section class="card">
         <h2>Accès en ligne</h2>
         {% if account %}
             <p>Ce chauffeur se connecte avec <strong>{{ account.email }}</strong>.</p>

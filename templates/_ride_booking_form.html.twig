@@ -15,7 +15,7 @@
         <datalist id="dropoff-suggestions"></datalist>
         <p class="itinerary muted" data-itinerary-target="status" aria-live="polite"></p>
         <div class="grid-3">
-            {{ form_row(form.pickupAt) }}
+            {{ form_row(form.pickupAt, {attr: {'data-price-estimate-target': 'pickupAt', 'data-action': 'change->price-estimate#update'}}) }}
             {{ form_row(form.distanceKm, {attr: {'data-price-estimate-target': 'distance', 'data-itinerary-target': 'distance', 'data-action': 'input->price-estimate#update'}}) }}
             {{ form_row(form.passengers) }}
         </div>
