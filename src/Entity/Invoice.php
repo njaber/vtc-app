@@ -26,9 +26,16 @@ class Invoice
     #[ORM\Column(length: 20, unique: true)]
     private string $number;
 
-    #[ORM\OneToOne(inversedBy: 'invoice')]
-    #[ORM\JoinColumn(nullable: false, unique: true)]
-    private Ride $ride;
+    #[ORM\ManyToOne]
+    private ?Customer $customer;
+
+    #[ORM\ManyToOne]
+    private ?BusinessAccount $businessAccount;
+
+    /** @var Collection<int, Ride> */
+    #[ORM\OneToMany(targetEntity: Ride::class, mappedBy: 'invoice')]
+    #[ORM\OrderBy(['pickupAt' => \SortDirection::Ascending])]
+    private Collection $rides;
 
     #[ORM\Column(length: 255)]
     private string $billedName;
@@ -39,8 +46,15 @@ class Invoice
     #[ORM\Column(length: 180)]
     private string $billedEmail;
 
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $billedAddress;
+
     #[ORM\Column(type: Types::TEXT)]
     private string $description;
+
+    /** @var list<array{reference: string, description: string, amountCents: int}> */
+    #[ORM\Column(type: Types::JSON)]
+    private array $lines;
 
     #[ORM\Column]
     private int $totalCents;
@@ -50,6 +64,9 @@ class Invoice
 
     #[ORM\Column]
     private \DateTimeImmutable $issuedAt;
+
+    #[ORM\Column]
+    private \DateTimeImmutable $dueAt;
 
     #[ORM\Column(options: ['default' => 0])]
     private int $paidCents = 0;
@@ -66,26 +83,86 @@ class Invoice
 
     /** @var Collection<int, Payment> */
     #[ORM\OneToMany(targetEntity: Payment::class, mappedBy: 'invoice', cascade: ['persist'])]
-    #[ORM\OrderBy(['paidAt' => 'ASC', 'id' => 'ASC'])]
+    #[ORM\OrderBy(['paidAt' => \SortDirection::Ascending, 'id' => \SortDirection::Ascending])]
     private Collection $payments;
 
-    public function __construct(string $number, Ride $ride, int $vatRate, \DateTimeImmutable $issuedAt)
-    {
-        if (RideStatus::Completed !== $ride->getStatus()) {
-            throw new \DomainException('Seule une course terminée peut être facturée.');
-        }
+    /**
+     * @param non-empty-list<Ride> $rides
+     */
+    private function __construct(
+        string $number,
+        array $rides,
+        ?Customer $customer,
+        ?BusinessAccount $businessAccount,
+        string $description,
+        int $vatRate,
+        \DateTimeImmutable $issuedAt,
+        int $paymentTermDays,
+    ) {
         if ($vatRate < 0 || $vatRate > 100) {
             throw new \InvalidArgumentException('Taux de TVA invalide.');
         }
 
-        $customer = $ride->getCustomer();
-
         $this->number = $number;
-        $this->ride = $ride;
-        $this->billedName = $customer->getFullName();
-        $this->billedCompany = $customer->getCompany();
-        $this->billedEmail = (string) $customer->getEmail();
-        $this->description = \sprintf(
+        $this->customer = $customer;
+        $this->businessAccount = $businessAccount;
+        $this->description = $description;
+        $this->vatRate = $vatRate;
+        $this->issuedAt = $issuedAt;
+        $this->dueAt = $issuedAt->modify(\sprintf('+%d days', $paymentTermDays));
+        $this->rides = new ArrayCollection();
+        $this->payments = new ArrayCollection();
+        $this->lines = [];
+        $this->totalCents = 0;
+
+        foreach ($rides as $ride) {
+            $ride->attachToInvoice($this);
+            $this->rides->add($ride);
+            $this->lines[] = ['reference' => $ride->getReference(), 'description' => self::describe($ride), 'amountCents' => $ride->getPrice()->cents];
+            $this->totalCents += $ride->getPrice()->cents;
+        }
+
+        if (null !== $businessAccount) {
+            $this->billedName = (string) $businessAccount->getName();
+            $this->billedCompany = null;
+            $this->billedEmail = (string) $businessAccount->getBillingEmail();
+            $this->billedAddress = $businessAccount->getBillingAddress();
+        } else {
+            $billed = $customer ?? $rides[0]->getCustomer();
+            $this->billedName = $billed->getFullName();
+            $this->billedCompany = $billed->getCompany();
+            $this->billedEmail = (string) $billed->getEmail();
+            $this->billedAddress = null;
+        }
+    }
+
+    public static function forRide(string $number, Ride $ride, int $vatRate, \DateTimeImmutable $issuedAt): self
+    {
+        return new self($number, [$ride], $ride->getCustomer(), null, self::describe($ride), $vatRate, $issuedAt, 0);
+    }
+
+    /**
+     * @param list<Ride> $rides
+     */
+    public static function forBusinessAccount(string $number, BusinessAccount $account, array $rides, string $period, int $vatRate, \DateTimeImmutable $issuedAt): self
+    {
+        if ([] === $rides) {
+            throw new \DomainException('Aucune course à facturer.');
+        }
+        foreach ($rides as $ride) {
+            if ($ride->getCustomer()->getBusinessAccount() !== $account) {
+                throw new \DomainException(\sprintf('La course %s n\'appartient pas au compte %s.', $ride->getReference(), $account->getName()));
+            }
+        }
+
+        $description = \sprintf('Courses de %s (%d course%s)', $period, \count($rides), \count($rides) > 1 ? 's' : '');
+
+        return new self($number, $rides, null, $account, $description, $vatRate, $issuedAt, $account->getPaymentTermDays());
+    }
+
+    private static function describe(Ride $ride): string
+    {
+        $description = \sprintf(
             'Course %s du %s : %s → %s (%s km)',
             $ride->getReference(),
             $ride->getPickupAt()->format('d/m/Y H:i'),
@@ -93,10 +170,17 @@ class Invoice
             $ride->getDropoffAddress(),
             number_format($ride->getDistanceKm(), 1, ',', ''),
         );
-        $this->totalCents = $ride->getPrice()->cents;
-        $this->vatRate = $vatRate;
-        $this->issuedAt = $issuedAt;
-        $this->payments = new ArrayCollection();
+
+        if ($ride->getDiscount()->cents > 0) {
+            $description .= \sprintf(
+                ' — prix %s, remise %s −%s',
+                $ride->getListPrice()->format(),
+                $ride->getPromoCode()?->getCode() ?? '',
+                $ride->getDiscount()->format(),
+            );
+        }
+
+        return $description;
     }
 
     public function recordPayment(
@@ -168,9 +252,47 @@ class Invoice
         return $this->number;
     }
 
-    public function getRide(): Ride
+    /** @return Collection<int, Ride> */
+    public function getRides(): Collection
     {
-        return $this->ride;
+        return $this->rides;
+    }
+
+    public function getCustomer(): ?Customer
+    {
+        return $this->customer;
+    }
+
+    public function getBusinessAccount(): ?BusinessAccount
+    {
+        return $this->businessAccount;
+    }
+
+    public function getBilledAddress(): ?string
+    {
+        return $this->billedAddress;
+    }
+
+    /**
+     * @return list<array{reference: string, description: string, amount: Money}>
+     */
+    public function getLines(): array
+    {
+        return array_map(static fn (array $line) => [
+            'reference' => $line['reference'],
+            'description' => $line['description'],
+            'amount' => Money::fromCents($line['amountCents']),
+        ], $this->lines);
+    }
+
+    public function getDueAt(): \DateTimeImmutable
+    {
+        return $this->dueAt;
+    }
+
+    public function isDueOnReceipt(): bool
+    {
+        return $this->dueAt <= $this->issuedAt;
     }
 
     public function getBilledName(): string
@@ -238,7 +360,7 @@ class Invoice
             return false;
         }
 
-        $last = $this->lastReminderAt ?? $this->issuedAt;
+        $last = $this->lastReminderAt ?? $this->dueAt;
 
         return $last->modify(self::REMINDER_INTERVAL) <= $now;
     }

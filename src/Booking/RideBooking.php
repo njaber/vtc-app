@@ -6,6 +6,7 @@ namespace App\Booking;
 
 use App\Entity\Customer;
 use App\Entity\VehicleCategory;
+use App\Promotion\UsablePromoCode;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final class RideBooking
@@ -41,4 +42,7 @@ final class RideBooking
 
     #[Assert\Length(max: 2000)]
     public ?string $notes = null;
+
+    #[UsablePromoCode]
+    public ?string $promoCode = null;
 }

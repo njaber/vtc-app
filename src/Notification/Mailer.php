@@ -32,6 +32,7 @@ final readonly class Mailer
             RideNotificationType::Assigned => $this->sendAssignment($ride),
             RideNotificationType::Cancelled => $this->sendCancellation($ride),
             RideNotificationType::Reminder => $this->sendReminder($ride),
+            RideNotificationType::RatingRequest => $this->sendRatingRequest($ride),
         };
     }
 
@@ -85,6 +86,17 @@ final readonly class Mailer
             'Confirmez votre adresse e-mail',
             'email/verify_email.html.twig',
             ['user' => $user, 'verificationUrl' => $verificationUrl],
+        );
+    }
+
+    private function sendRatingRequest(Ride $ride): void
+    {
+        $customer = $ride->getCustomer();
+        $this->send(
+            new Address((string) $customer->getEmail(), $customer->getFullName()),
+            \sprintf('Comment s\'est passée votre course du %s ?', $ride->getPickupAt()->format('d/m')),
+            'email/rating_request.html.twig',
+            ['ride' => $ride],
         );
     }
 

@@ -10,4 +10,5 @@ enum RideNotificationType: string
     case Assigned = 'assigned';
     case Cancelled = 'cancelled';
     case Reminder = 'reminder';
+    case RatingRequest = 'rating_request';
 }

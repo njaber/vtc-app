@@ -22,8 +22,9 @@
         {{ form_row(form.vehicleCategory, {attr: {'data-price-estimate-target': 'category', 'data-action': 'change->price-estimate#update'}}) }}
         {{ form_row(form.toAirport, {attr: {'data-price-estimate-target': 'airport', 'data-itinerary-target': 'airport', 'data-action': 'change->price-estimate#update'}}) }}
         {{ form_row(form.notes) }}
+        {{ form_row(form.promoCode, {attr: {'data-price-estimate-target': 'code', 'data-action': 'input->price-estimate#update'}}) }}
 
-        <p class="estimate">Prix estimé : <strong data-price-estimate-target="output">—</strong></p>
+        <p class="estimate">Prix estimé : <strong data-price-estimate-target="output">—</strong> <span class="muted" data-price-estimate-target="detail"></span></p>
 
         <div class="actions">
             <button class="btn btn--primary" type="submit">Réserver</button>

@@ -21,6 +21,7 @@ final class RideVoter extends Voter
     public const string VIEW = 'RIDE_VIEW';
     public const string DRIVE = 'RIDE_DRIVE';
     public const string CANCEL = 'RIDE_CANCEL';
+    public const string RATE = 'RIDE_RATE';
 
     private const string CUSTOMER_CANCELLATION_NOTICE = '+1 hour';
 
@@ -32,7 +33,7 @@ final class RideVoter extends Voter
 
     protected function supports(string $attribute, mixed $subject): bool
     {
-        return \in_array($attribute, [self::VIEW, self::DRIVE, self::CANCEL], true) && $subject instanceof Ride;
+        return \in_array($attribute, [self::VIEW, self::DRIVE, self::CANCEL, self::RATE], true) && $subject instanceof Ride;
     }
 
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
@@ -49,6 +50,7 @@ final class RideVoter extends Voter
             self::VIEW => $isDriver || $isCustomer || \in_array('ROLE_ADMIN', $user->getRoles(), true),
             self::DRIVE => $isDriver,
             self::CANCEL => $isCustomer && $this->customerCanStillCancel($subject, $vote),
+            self::RATE => $isCustomer && $subject->canBeRated(),
             default => false,
         };
     }

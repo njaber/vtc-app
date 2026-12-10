@@ -17,9 +17,24 @@
             <dt>E-mail</dt><dd><a href="mailto:{{ driver.email }}">{{ driver.email }}</a></dd>
             <dt>Téléphone</dt><dd><a href="tel:{{ driver.phone|replace({' ': ''}) }}">{{ driver.phone }}</a></dd>
             <dt>Carte VTC</dt><dd class="mono">{{ driver.vtcCardNumber }}</dd>
+            <dt>Note moyenne</dt><dd>{% if rating %}{{ ui.stars(rating.average) }} {{ rating.average|number_format(1, ',') }} / 5 <span class="muted">({{ rating.count }} avis)</span>{% else %}<span class="muted">Aucun avis</span>{% endif %}</dd>
             <dt>Véhicule</dt><dd>{% if driver.vehicle %}{{ driver.vehicle.model }} · <span class="mono">{{ driver.vehicle.licensePlate }}</span> · {{ driver.vehicle.category.label }}{% else %}<span class="muted">Aucun</span>{% endif %}</dd>
         </dl>
     </section>
+
+    {% if reviews is not empty %}
+        <section class="card">
+            <h2>Derniers avis</h2>
+            <ul class="reviews">
+                {% for ride in reviews %}
+                    <li>
+                        {{ ui.stars(ride.rating.stars) }} <a href="{{ path('ride_show', {id: ride.id}) }}">{{ ride.reference }}</a> <span class="muted">· {{ ride.customer.fullName }} · {{ ride.rating.ratedAt|date('d/m/Y') }}</span>
+                        {% if ride.rating.comment %}<blockquote class="quote">{{ ride.rating.comment }}</blockquote>{% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
 
     <section class="card">
         <h2>Accès en ligne</h2>

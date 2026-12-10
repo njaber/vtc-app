@@ -94,7 +94,7 @@ final class CreditNoteTest extends AppWebTestCase
         $this->client->submitForm('Émettre l\'avoir', ['credit_note[reason]' => 'Annulation commerciale']);
         $creditNote = $this->findOne(CreditNote::class);
 
-        $this->logIn(User::forCustomer($creditNote->getInvoice()->getRide()->getCustomer()));
+        $this->logIn(User::forCustomer($creditNote->getInvoice()->getCustomer() ?? self::fail()));
         $this->client->request('GET', '/mon-compte/factures/'.$invoice->getId());
         self::assertSelectorTextContains('.notice', $creditNote->getNumber());
         self::assertSelectorNotExists('form[action$="/paiement-en-ligne"]');

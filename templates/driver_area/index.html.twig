@@ -6,6 +6,7 @@
 {% block content %}
     <header class="page-header">
         <h1>Bonjour {{ driver.firstName }}</h1>
+        {% if rating %}<p>Votre note moyenne : {{ ui.stars(rating.average) }} {{ rating.average|number_format(1, ',') }} / 5 <span class="muted">({{ rating.count }} avis)</span></p>{% endif %}
     </header>
 
     <section class="card">

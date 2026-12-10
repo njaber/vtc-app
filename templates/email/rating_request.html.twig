@@ -1,0 +1,8 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    <p>Bonjour {{ ride.customer.firstName }},</p>
+    <p>Vous avez voyagé avec {{ ride.driver ? ride.driver.firstName : 'nous' }} le {{ ride.pickupAt|date('d/m/Y') }}, de {{ ride.pickupAddress }} à {{ ride.dropoffAddress }}.</p>
+    <p>Votre avis compte : notez votre course en quelques secondes.</p>
+    {{ include('email/_button.html.twig', {url: url('account_ride_show', {id: ride.id}) ~ '#note', label: 'Noter ma course'}) }}
+{% endblock %}

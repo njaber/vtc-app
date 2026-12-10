@@ -57,7 +57,8 @@ final class RideBookingType extends AbstractType
                 'choice_label' => static fn (VehicleCategory $category) => \sprintf('%s (%d places)', $category->label(), $category->seats()),
             ])
             ->add('passengers', IntegerType::class, ['label' => 'Passagers', 'attr' => ['min' => 1, 'max' => VehicleCategory::maxSeats()]])
-            ->add('notes', TextareaType::class, ['label' => 'Remarques', 'required' => false]);
+            ->add('notes', TextareaType::class, ['label' => 'Remarques', 'required' => false])
+            ->add('promoCode', TextType::class, ['label' => 'Code promo', 'required' => false, 'attr' => ['autocomplete' => 'off', 'spellcheck' => 'false']]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

@@ -6,6 +6,8 @@ namespace App\Entity;
 
 use App\Booking\InvalidRideTransition;
 use App\Pricing\Trip;
+use App\Rating\InvalidRating;
+use App\Rating\RideRating;
 use App\Repository\RideRepository;
 use App\Shared\Money;
 use Doctrine\DBAL\Types\Types;
@@ -16,6 +18,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(columns: ['pickup_at'])]
 class Ride
 {
+    public const string RATING_REQUEST_DELAY = '-20 hours';
+    public const string RATING_REQUEST_LIMIT = '-7 days';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -77,8 +82,26 @@ class Ride
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $reminderSentAt = null;
 
-    #[ORM\OneToOne(mappedBy: 'ride')]
+    #[ORM\ManyToOne(inversedBy: 'rides')]
     private ?Invoice $invoice = null;
+
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $ratingStars = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $ratingComment = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $ratedAt = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $ratingRequestedAt = null;
+
+    #[ORM\ManyToOne]
+    private ?PromoCode $promoCode = null;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $discountCents = 0;
 
     public function __construct(
         Customer $customer,
@@ -90,7 +113,10 @@ class Ride
         \DateTimeImmutable $bookedAt,
         int $passengers = 1,
         ?string $notes = null,
+        ?PromoCode $promoCode = null,
     ) {
+        $discount = $promoCode?->discountOn($price) ?? Money::zero();
+
         $this->customer = $customer;
         $this->pickupAddress = $pickupAddress;
         $this->dropoffAddress = $dropoffAddress;
@@ -98,7 +124,9 @@ class Ride
         $this->distanceKm = number_format($trip->distanceKm, 2, '.', '');
         $this->toAirport = $trip->toAirport;
         $this->vehicleCategory = $trip->category;
-        $this->priceCents = $price->cents;
+        $this->priceCents = $price->subtract($discount)->cents;
+        $this->discountCents = $discount->cents;
+        $this->promoCode = $promoCode;
         $this->bookedAt = $bookedAt;
         $this->passengers = $passengers;
         $this->notes = $notes;
@@ -207,6 +235,21 @@ class Ride
         return Money::fromCents($this->priceCents);
     }
 
+    public function getListPrice(): Money
+    {
+        return Money::fromCents($this->priceCents + $this->discountCents);
+    }
+
+    public function getDiscount(): Money
+    {
+        return Money::fromCents($this->discountCents);
+    }
+
+    public function getPromoCode(): ?PromoCode
+    {
+        return $this->promoCode;
+    }
+
     public function getStatus(): RideStatus
     {
         return $this->status;
@@ -249,8 +292,64 @@ class Ride
         return $this->reminderSentAt;
     }
 
+    public function attachToInvoice(Invoice $invoice): void
+    {
+        if (RideStatus::Completed !== $this->status) {
+            throw new \DomainException(\sprintf('La course %s n\'est pas terminée : elle ne peut pas être facturée.', $this->getReference()));
+        }
+        if (null !== $this->invoice && $this->invoice !== $invoice) {
+            throw new \DomainException(\sprintf('La course %s est déjà facturée (%s).', $this->getReference(), $this->invoice->getNumber()));
+        }
+
+        $this->invoice = $invoice;
+    }
+
     public function getInvoice(): ?Invoice
     {
         return $this->invoice;
+    }
+
+    public function rate(RideRating $rating): void
+    {
+        if (RideStatus::Completed !== $this->status) {
+            throw InvalidRating::notCompleted();
+        }
+        if (null !== $this->ratedAt) {
+            throw InvalidRating::alreadyRated();
+        }
+
+        $comment = null === $rating->comment ? '' : trim($rating->comment);
+        $this->ratingStars = $rating->stars;
+        $this->ratingComment = '' === $comment ? null : $comment;
+        $this->ratedAt = $rating->ratedAt;
+    }
+
+    public function canBeRated(): bool
+    {
+        return RideStatus::Completed === $this->status && null === $this->ratedAt;
+    }
+
+    public function getRating(): ?RideRating
+    {
+        return null === $this->ratingStars || null === $this->ratedAt ? null : new RideRating($this->ratingStars, $this->ratingComment, $this->ratedAt);
+    }
+
+    public function needsRatingRequest(\DateTimeImmutable $now): bool
+    {
+        return $this->canBeRated()
+            && null === $this->ratingRequestedAt
+            && null !== $this->completedAt
+            && $this->completedAt <= $now->modify(self::RATING_REQUEST_DELAY)
+            && $this->completedAt > $now->modify(self::RATING_REQUEST_LIMIT);
+    }
+
+    public function markRatingRequested(\DateTimeImmutable $at): void
+    {
+        $this->ratingRequestedAt ??= $at;
+    }
+
+    public function getRatingRequestedAt(): ?\DateTimeImmutable
+    {
+        return $this->ratingRequestedAt;
     }
 }

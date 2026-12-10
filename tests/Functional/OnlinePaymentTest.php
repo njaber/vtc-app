@@ -97,7 +97,7 @@ final class OnlinePaymentTest extends AppWebTestCase
 
     private function userFor(Invoice $invoice): User
     {
-        return User::forCustomer($invoice->getRide()->getCustomer());
+        return User::forCustomer($invoice->getCustomer() ?? self::fail());
     }
 
     private function checkoutCompleted(Invoice $invoice, int $amountCents, string $paymentIntent): string

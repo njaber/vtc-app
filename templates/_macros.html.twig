@@ -47,3 +47,10 @@
 {% macro payment_status(status) %}
     <span class="badge badge--payment-{{ status.value }}">{{ status.label }}</span>
 {% endmacro %}
+
+{% macro stars(value, max = 5) %}
+    {%- set full = value|round -%}
+    <span class="stars" title="{{ value|number_format(1, ',') }} / {{ max }}" aria-label="{{ value|number_format(1, ',') }} sur {{ max }}">
+        {%- for i in 1..max %}{{ i <= full ? '★' : '☆' }}{% endfor -%}
+    </span>
+{%- endmacro %}

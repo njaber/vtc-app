@@ -26,6 +26,8 @@ class InvoiceRepository extends ServiceEntityRepository
     public function findByPaymentStatus(?InvoicePaymentStatus $status): array
     {
         $qb = $this->createQueryBuilder('i')
+            ->addSelect('r')
+            ->leftJoin('i.rides', 'r')
             ->orderBy('i.issuedAt', \SortDirection::Descending)
             ->addOrderBy('i.id', \SortDirection::Descending);
 
@@ -45,11 +47,14 @@ class InvoiceRepository extends ServiceEntityRepository
      */
     public function findForCustomer(Customer $customer): array
     {
-        return $this->createQueryBuilder('i')
-            ->addSelect('r')
-            ->join('i.ride', 'r')
-            ->andWhere('r.customer = :customer')
-            ->setParameter('customer', $customer)
+        $qb = $this->createQueryBuilder('i')
+            ->andWhere('i.customer = :customer')
+            ->setParameter('customer', $customer);
+        if (null !== $customer->getBusinessAccount()) {
+            $qb->orWhere('i.businessAccount = :account')->setParameter('account', $customer->getBusinessAccount());
+        }
+
+        return $qb
             ->orderBy('i.issuedAt', \SortDirection::Descending)
             ->getQuery()
             ->getResult();
@@ -134,7 +139,7 @@ class InvoiceRepository extends ServiceEntityRepository
             ->andWhere('i.creditNote IS NULL')
             ->andWhere('i.paidCents < i.totalCents')
             ->andWhere('i.reminderCount < :max')
-            ->andWhere('COALESCE(i.lastReminderAt, i.issuedAt) <= :threshold')
+            ->andWhere('COALESCE(i.lastReminderAt, i.dueAt) <= :threshold')
             ->setParameter('max', Invoice::MAX_REMINDERS)
             ->setParameter('threshold', $threshold)
             ->orderBy('i.issuedAt', \SortDirection::Ascending)

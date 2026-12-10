@@ -26,7 +26,7 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $this->client = static::createClient();
         $this->entityManager()->getConnection()
-            ->executeStatement('TRUNCATE api_token, payment, credit_note, invoice, ride, "user", customer, driver, vehicle RESTART IDENTITY CASCADE');
+            ->executeStatement('TRUNCATE api_token, payment, promo_code, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle RESTART IDENTITY CASCADE');
     }
 
     protected function entityManager(): EntityManagerInterface

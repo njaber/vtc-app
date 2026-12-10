@@ -8,6 +8,7 @@ use App\Booking\RideBooking;
 use App\Entity\Customer;
 use App\Entity\VehicleCategory;
 use App\Geo\Itinerary;
+use App\Promotion\UsablePromoCode;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class BookRideRequest
@@ -31,6 +32,8 @@ final readonly class BookRideRequest
         public int $passengers = 1,
         #[Assert\Length(max: 2000)]
         public ?string $notes = null,
+        #[UsablePromoCode]
+        public ?string $promoCode = null,
     ) {
     }
 
@@ -46,6 +49,7 @@ final readonly class BookRideRequest
         $booking->vehicleCategory = $this->vehicleCategory;
         $booking->passengers = $this->passengers;
         $booking->notes = $this->notes;
+        $booking->promoCode = $this->promoCode;
 
         return $booking;
     }

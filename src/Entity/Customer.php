@@ -45,12 +45,16 @@ class Customer
     #[Assert\Length(max: 255)]
     private ?string $company = null;
 
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?BusinessAccount $businessAccount = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
     /** @var Collection<int, Ride> */
     #[ORM\OneToMany(targetEntity: Ride::class, mappedBy: 'customer')]
-    #[ORM\OrderBy(['pickupAt' => 'DESC'])]
+    #[ORM\OrderBy(['pickupAt' => \SortDirection::Descending])]
     private Collection $rides;
 
     public function __construct()
@@ -133,5 +137,15 @@ class Customer
     public function __toString(): string
     {
         return $this->getFullName();
+    }
+
+    public function getBusinessAccount(): ?BusinessAccount
+    {
+        return $this->businessAccount;
+    }
+
+    public function setBusinessAccount(?BusinessAccount $businessAccount): void
+    {
+        $this->businessAccount = $businessAccount;
     }
 }

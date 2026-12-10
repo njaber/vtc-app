@@ -1,0 +1,8 @@
+<p id="ride-{{ ride.id }}-position" class="muted ride-map__status" data-ride-map-target="position"
+   {% if position %}data-latitude="{{ position.latitude }}" data-longitude="{{ position.longitude }}" data-accuracy="{{ position.accuracyMeters }}"{% endif %}>
+    {% if position %}
+        Position reçue à {{ position.recordedAt|date('H:i:s') }}{% if position.accuracyMeters %} (précision {{ position.accuracyMeters|round }} m){% endif %}
+    {% else %}
+        En attente de la position du chauffeur…
+    {% endif %}
+</p>

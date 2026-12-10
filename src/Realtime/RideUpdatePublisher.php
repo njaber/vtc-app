@@ -9,6 +9,7 @@ use App\Booking\Event\RideBooked;
 use App\Booking\Event\RideCancelled;
 use App\Booking\Event\RideCompleted;
 use App\Booking\Event\RideStarted;
+use App\Rating\Event\RideRated;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -36,7 +37,8 @@ final class RideUpdatePublisher implements ResetInterface
     #[AsEventListener(RideStarted::class)]
     #[AsEventListener(RideCompleted::class)]
     #[AsEventListener(RideCancelled::class)]
-    public function onRideChanged(RideBooked|RideAssigned|RideStarted|RideCompleted|RideCancelled $event): void
+    #[AsEventListener(RideRated::class)]
+    public function onRideChanged(RideBooked|RideAssigned|RideStarted|RideCompleted|RideCancelled|RideRated $event): void
     {
         foreach (RideTopics::concerning($event->ride) as $topic) {
             $this->pendingTopics[$topic] = true;

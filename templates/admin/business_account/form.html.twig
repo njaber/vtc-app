@@ -1,0 +1,28 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% set heading = account.id ? 'Modifier ' ~ account.name : 'Nouveau compte entreprise' %}
+
+{% block title %}{{ heading }}{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>{{ heading }}</h1>
+    </header>
+
+    <div class="card card--narrow">
+        {{ form_start(form) }}
+            {{ form_row(form.name) }}
+            {{ form_row(form.billingEmail) }}
+            {{ form_row(form.billingAddress) }}
+            <div class="grid-2">
+                {{ form_row(form.siret) }}
+                {{ form_row(form.vatNumber) }}
+            </div>
+            {{ form_row(form.paymentTermDays) }}
+            <div class="actions">
+                <button class="btn btn--primary" type="submit">Enregistrer</button>
+                <a class="btn btn--ghost" href="{{ account.id ? path('business_account_show', {id: account.id}) : path('business_account_index') }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

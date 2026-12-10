@@ -26,8 +26,12 @@ final class InvoiceVoter extends Voter
     {
         $user = $token->getUser();
 
-        return $user instanceof User
-            && null !== $user->getCustomer()
-            && $subject->getRide()->getCustomer() === $user->getCustomer();
+        $customer = $user instanceof User ? $user->getCustomer() : null;
+        if (null === $customer) {
+            return false;
+        }
+
+        return $subject->getCustomer() === $customer
+            || (null !== $subject->getBusinessAccount() && $subject->getBusinessAccount() === $customer->getBusinessAccount());
     }
 }

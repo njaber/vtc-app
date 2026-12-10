@@ -13,10 +13,12 @@ use App\Entity\Ride;
 use App\Entity\RideStatus;
 use App\Form\AssignDriverType;
 use App\Form\RideBookingType;
+use App\Promotion\InvalidPromoCode;
 use App\Repository\CustomerRepository;
 use App\Repository\RideRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -63,7 +65,13 @@ final class RideController extends AbstractController
         $form = $this->createForm(RideBookingType::class, $booking)->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $ride = $booker->book($booking);
+            try {
+                $ride = $booker->book($booking);
+            } catch (InvalidPromoCode $e) {
+                $form->get('promoCode')->addError(new FormError($e->getMessage()));
+
+                return $this->render('admin/ride/new.html.twig', ['form' => $form]);
+            }
             $this->addFlash('success', \sprintf('Course %s réservée : %s.', $ride->getReference(), $ride->getPrice()->format()));
 
             return $this->redirectToRoute('ride_show', ['id' => $ride->getId()], Response::HTTP_SEE_OTHER);

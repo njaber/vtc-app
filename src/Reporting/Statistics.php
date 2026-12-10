@@ -41,7 +41,7 @@ final readonly class Statistics
     }
 
     /**
-     * @return list<array{driver: Driver, rides: int, revenue: Money}>
+     * @return list<array{driver: Driver, rides: int, revenue: Money, rating: ?float}>
      */
     public function driverPerformance(): array
     {
@@ -51,6 +51,7 @@ final readonly class Statistics
             'driver' => $row['driver'],
             'rides' => $row['rides'],
             'revenue' => Money::fromCents($row['revenueCents']),
+            'rating' => $row['rating'],
         ], $this->drivers->performanceBetween($from, $to));
     }
 

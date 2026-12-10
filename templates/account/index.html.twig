@@ -28,13 +28,13 @@
         {% else %}
             <div class="table-wrap">
                 <table class="table">
-                    <thead><tr><th>Numéro</th><th>Date</th><th>Course</th><th>Paiement</th><th class="num">TTC</th></tr></thead>
+                    <thead><tr><th>Numéro</th><th>Date</th><th>Courses</th><th>Paiement</th><th class="num">TTC</th></tr></thead>
                     <tbody>
                         {% for invoice in invoices %}
                             <tr>
                                 <td class="mono"><a href="{{ path('account_invoice_show', {id: invoice.id}) }}">{{ invoice.number }}</a></td>
                                 <td class="nowrap">{{ invoice.issuedAt|date('d/m/Y') }}</td>
-                                <td>{{ invoice.ride.reference }}</td>
+                                <td>{{ invoice.rides|length == 1 ? invoice.rides.first.reference : invoice.rides|length ~ ' courses' }}</td>
                                 <td>{{ ui.payment_status(invoice.paymentStatus) }}</td>
                                 <td class="num nowrap">{{ invoice.totalIncludingTax.format }}</td>
                             </tr>

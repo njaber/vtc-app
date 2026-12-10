@@ -20,6 +20,7 @@
             <dt>E-mail</dt><dd><a href="mailto:{{ customer.email }}">{{ customer.email }}</a></dd>
             <dt>Téléphone</dt><dd><a href="tel:{{ customer.phone|replace({' ': ''}) }}">{{ customer.phone }}</a></dd>
             <dt>Société</dt><dd>{{ customer.company ?? '—' }}</dd>
+            <dt>Facturation</dt><dd>{% if customer.businessAccount %}Mensuelle, au compte <a href="{{ path('business_account_show', {id: customer.businessAccount.id}) }}">{{ customer.businessAccount.name }}</a>{% else %}Une facture par course{% endif %}</dd>
             <dt>Client depuis</dt><dd>{{ customer.createdAt|date('d/m/Y') }}</dd>
         </dl>
     </section>

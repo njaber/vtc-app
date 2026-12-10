@@ -8,6 +8,7 @@ use App\Booking\Event\RideBooked;
 use App\Entity\Ride;
 use App\Pricing\PriceCalculator;
 use App\Pricing\Trip;
+use App\Promotion\PromoCodes;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -19,6 +20,7 @@ final readonly class RideBooker
         private EntityManagerInterface $entityManager,
         private ClockInterface $clock,
         private EventDispatcherInterface $eventDispatcher,
+        private PromoCodes $promoCodes,
     ) {
     }
 
@@ -28,22 +30,32 @@ final readonly class RideBooker
             throw new \InvalidArgumentException('Réservation incomplète.');
         }
 
+        $customer = $booking->customer;
+        $pickupAt = $booking->pickupAt;
         $trip = new Trip($booking->distanceKm, $booking->toAirport, $booking->vehicleCategory);
+        $price = $this->priceCalculator->priceFor($trip);
 
-        $ride = new Ride(
-            customer: $booking->customer,
-            pickupAddress: (string) $booking->pickupAddress,
-            dropoffAddress: (string) $booking->dropoffAddress,
-            pickupAt: $booking->pickupAt,
-            trip: $trip,
-            price: $this->priceCalculator->priceFor($trip),
-            bookedAt: $this->clock->now(),
-            passengers: $booking->passengers,
-            notes: $booking->notes,
-        );
+        $ride = $this->entityManager->wrapInTransaction(function () use ($booking, $customer, $pickupAt, $trip, $price): Ride {
+            $code = trim((string) $booking->promoCode);
 
-        $this->entityManager->persist($ride);
-        $this->entityManager->flush();
+            $ride = new Ride(
+                customer: $customer,
+                pickupAddress: (string) $booking->pickupAddress,
+                dropoffAddress: (string) $booking->dropoffAddress,
+                pickupAt: $pickupAt,
+                trip: $trip,
+                price: $price,
+                bookedAt: $this->clock->now(),
+                passengers: $booking->passengers,
+                notes: $booking->notes,
+                promoCode: '' === $code ? null : $this->promoCodes->redeem($code),
+            );
+
+            $this->entityManager->persist($ride);
+            $this->entityManager->flush();
+
+            return $ride;
+        });
         $this->eventDispatcher->dispatch(new RideBooked($ride));
 
         return $ride;

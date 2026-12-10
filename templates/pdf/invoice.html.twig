@@ -5,6 +5,13 @@
 {% block document_title %}Facture{% endblock %}
 {% block issued_suffix %}e{% endblock %}
 {% block sign %}{% endblock %}
+{% block meta %}{% if not invoice.dueOnReceipt %}<br>Échéance le {{ invoice.dueAt|date('d/m/Y') }}{% endif %}{% endblock %}
+
+{% block lines %}
+    {% for line in invoice.lines %}
+        <tr><td>{{ line.description }}</td><td class="right">{{ line.amount.format }}</td></tr>
+    {% endfor %}
+{% endblock %}
 
 {% block extra_totals %}
     {% if invoice.amountPaid.cents > 0 and not invoice.cancelled %}

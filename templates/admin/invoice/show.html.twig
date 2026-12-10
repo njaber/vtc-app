@@ -9,7 +9,12 @@
         <div class="actions">
             <a class="btn btn--primary" href="{{ path('invoice_pdf', {id: invoice.id}) }}" data-turbo="false">Télécharger le PDF</a>
             <button class="btn" type="button" onclick="window.print()">Imprimer</button>
-            <a class="btn" href="{{ path('ride_show', {id: invoice.ride.id}) }}">Voir la course</a>
+            {% if invoice.rides|length == 1 %}
+                <a class="btn" href="{{ path('ride_show', {id: invoice.rides.first.id}) }}">Voir la course</a>
+            {% endif %}
+            {% if invoice.businessAccount %}
+                <a class="btn" href="{{ path('business_account_show', {id: invoice.businessAccount.id}) }}">{{ invoice.businessAccount.name }}</a>
+            {% endif %}
         </div>
     </header>
 

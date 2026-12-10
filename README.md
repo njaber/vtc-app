@@ -13,6 +13,10 @@ Symfony 7.4 LTS · PHP 8.4 · Doctrine ORM 3 · PostgreSQL 16 · Twig · Turbo/S
 - **Tarification** : prise en charge + prix au kilomètre avec minimum de course, forfait aéroport, majoration par gamme (+40 % affaires, +30 % van). Tous les tarifs sont configurables dans `.env`.
 - **Disponibilité** : un chauffeur ne peut pas recevoir deux courses à moins de 90 minutes d'intervalle.
 - **Facturation** : la facture est émise automatiquement à la clôture d'une course. Numérotation annuelle `F-AAAA-NNNNN`, ventilation HT / TVA / TTC, données client figées, mentions légales du vendeur, PDF téléchargeable et joint à l'e-mail.
+- **Comptes entreprise** : un client rattaché à une entreprise n'est plus facturé course par course. Ses courses sont regroupées en une facture mensuelle (une ligne par course), émise le 1er du mois à l'adresse de facturation de l'entreprise, payable à 30 jours (délai réglable, 60 jours au plus). Bouton « Facturer maintenant » pour une facture anticipée. Les collaborateurs voient les factures de leur entreprise. Les relances partent de l'échéance.
+- **Codes promo** : remise en pourcentage ou en euros, période de validité, nombre maximal d'utilisations. Le code se saisit à la réservation (site, back-office, API) ; l'estimation affiche le prix remisé. La remise est figée sur la course et apparaît sur la facture. Une annulation rend l'utilisation.
+- **Notation** : le client note la course terminée (1 à 5 étoiles, commentaire), depuis son espace ou l'API ; un e-mail l'y invite le lendemain. Note moyenne sur les fiches et la liste des chauffeurs, dans l'espace chauffeur et les statistiques.
+- **Suivi du chauffeur en direct** : pendant la course, le chauffeur partage sa position depuis son téléphone ; le client et la régulation suivent la voiture sur une carte (Leaflet, fond IGN) mise à jour par Mercure. La position est conservée en cache 15 minutes et oubliée à la fin de la course.
 - **Clients et chauffeurs** : fiches, recherche, historique des courses, désactivation d'un chauffeur.
 - **Tableau de bord** : courses à affecter, en cours, chiffre d'affaires du mois.
 - **Planning** : grille hebdomadaire chauffeurs × jours, courses à affecter en tête, navigation par semaine ISO.
@@ -22,12 +26,12 @@ Symfony 7.4 LTS · PHP 8.4 · Doctrine ORM 3 · PostgreSQL 16 · Twig · Turbo/S
 - **Avoirs** : une facture émise ne se supprime pas ; l'annuler émet un avoir du même montant (numérotation `A-AAAA-NNNNN`, PDF, e-mail au client). Les paiements en ligne sont remboursés automatiquement via Stripe, les autres sont marqués remboursés après coup ; avoirs et remboursements apparaissent dans les exports comptables.
 - **Paiement en ligne** : le client règle sa facture par carte via Stripe Checkout ; le paiement est enregistré par le webhook signé (`/webhooks/stripe`), une seule fois même si Stripe renvoie la notification. Désactivé tant que `STRIPE_SECRET_KEY` est vide.
 - **Exports comptables** : factures, encaissements et journal des ventes (411 / 706 / 44571, écritures équilibrées) en CSV pour une période, lisibles par Excel (séparateur `;`, BOM UTF-8, virgule décimale), générés en flux.
-- **Tâches planifiées** (Symfony Scheduler) : rappel au client la veille de sa course, relance des factures impayées tous les 15 jours (3 au plus, PDF joint), purge des jetons d'API expirés.
+- **Tâches planifiées** (Symfony Scheduler) : rappel au client la veille de sa course, factures mensuelles des comptes entreprise, relance des factures impayées tous les 15 jours après l'échéance (3 au plus, PDF joint), demande d'avis le lendemain d'une course, purge des jetons d'API expirés.
 - **Temps réel** (Mercure + Turbo) : le tableau de bord, le planning, les listes et les pages de course se rafraîchissent d'eux-mêmes quand une course change d'état. Chaque profil ne reçoit que ses propres mises à jour (abonnements privés).
 - **Réservation en ligne** : création de compte client, réservation avec estimation du prix, suivi des courses et des factures, annulation gratuite jusqu'à une heure avant la prise en charge.
 - **Espace chauffeur** : le chauffeur voit ses courses, démarre et termine les siennes uniquement (voters).
 - **Comptes** : confirmation de l'adresse e-mail avant la première réservation, mot de passe oublié. Liens signés (HMAC) à durée limitée et à usage unique, sans table de jetons.
-- **E-mails** : confirmation de réservation, chauffeur affecté (client et chauffeur), annulation, facture, avoir, rappel de course, relance de facture. Envoi asynchrone via Messenger.
+- **E-mails** : confirmation de réservation, chauffeur affecté (client et chauffeur), annulation, facture, avoir, rappel de course, relance de facture, demande d'avis. Envoi asynchrone via Messenger.
 - **API REST** (`/api/v1`) : jetons d'accès créés depuis « Mon compte » (stockés hachés, révocables, avec expiration), réservation, liste paginée, détail, annulation. Erreurs au format `application/problem+json`, documentation OpenAPI interactive sur `/api/doc`.
 - **Sécurité** : trois profils (`ROLE_ADMIN` sur `/admin`, `ROLE_DRIVER` sur `/chauffeur`, `ROLE_CUSTOMER` sur `/mon-compte`), droits par course et par facture, protection CSRF sur toutes les actions, limitation des tentatives de connexion et des demandes de réinitialisation.
 
@@ -52,6 +56,8 @@ Pour essayer le paiement en ligne, renseigner des clés de test Stripe dans `.en
 | Administrateur | admin@vtc.local | admin1234 |
 | Chauffeur | nicolas.robert@example.com | chauffeur1234 |
 | Client | claire.martin@example.com | client1234 |
+
+La démo contient une course en cours (Claire Martin avec Nicolas Robert) pour essayer le suivi en direct : connecté en chauffeur sur un téléphone ou avec la géolocalisation simulée du navigateur, « Partager ma position » sur la course ; la carte s'anime côté client et côté back-office. Le compte entreprise « Bernard Conseil » a ses factures mensuelles, et les codes `BIENVENUE10` et `NOEL` sont utilisables.
 
 Les e-mails sont visibles dans Mailpit : http://127.0.0.1:8025.
 
@@ -138,4 +144,6 @@ src/
 - **Les liens de compte n'ont pas besoin de table.** La signature porte sur le hash du mot de passe (réinitialisation) ou sur la date de vérification : dès que la valeur change, le lien devient invalide.
 - **Les effets d'une course sont des écouteurs.** Facture, e-mails et rafraîchissement temps réel réagissent aux mêmes événements de `Booking/` ; ajouter un effet n'oblige pas à modifier le workflow.
 - **Un paiement en ligne passe par les mêmes règles qu'un paiement saisi.** Le webhook vérifie la signature, puis confie le montant à `PaymentRecorder` et `Invoice::recordPayment()` ; la référence Stripe rend l'enregistrement idempotent.
+- **Une facture regroupe une ou plusieurs courses.** `Invoice::forRide()` et `Invoice::forBusinessAccount()` figent les lignes (JSON) et le destinataire ; une course ne peut être rattachée qu'à une facture, et seulement une fois terminée. L'écouteur de fin de course ignore les clients d'un compte entreprise, que `MonthlyInvoicing` facture en fin de mois.
+- **Un code promo ne dépasse jamais son quota.** L'utilisation est comptée par un `UPDATE … WHERE uses_count < max_uses` atomique, dans la transaction de la réservation : deux réservations simultanées ne peuvent pas prendre la dernière.
 - **Les tâches planifiées sont des messages.** `MainSchedule` envoie un message toutes les 15 minutes ou chaque jour ; un verrou et un état en cache évitent les doubles exécutions et ne rattrapent que la dernière échéance manquée.

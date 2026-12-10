@@ -1,0 +1,45 @@
+{% extends 'admin/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}Codes promo{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Codes promo</h1>
+        <a class="btn btn--primary" href="{{ path('promo_code_new') }}">Nouveau code</a>
+    </header>
+
+    <div class="card">
+        {% if promoCodes is empty %}
+            <p class="empty">Aucun code promo. Le client saisit le code à la réservation ; la remise est figée sur la course et apparaît sur la facture.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Code</th><th>Remise</th><th>Validité</th><th class="num">Utilisations</th><th class="num">Remises accordées</th><th>État</th><th></th></tr></thead>
+                    <tbody>
+                        {% for promoCode in promoCodes %}
+                            <tr class="{{ promoCode.active ? '' : 'muted' }}">
+                                <td class="mono"><a href="{{ path('promo_code_edit', {id: promoCode.id}) }}">{{ promoCode.code }}</a>{% if promoCode.description %}<br><span class="muted">{{ promoCode.description }}</span>{% endif %}</td>
+                                <td class="nowrap">{{ promoCode.describeDiscount }}</td>
+                                <td class="nowrap">
+                                    {% if promoCode.validFrom %}du {{ promoCode.validFrom|date('d/m/Y') }}{% endif %}
+                                    {% if promoCode.validUntil %} au {{ promoCode.validUntil|date('d/m/Y') }}{% endif %}
+                                    {% if not promoCode.validFrom and not promoCode.validUntil %}Permanente{% endif %}
+                                </td>
+                                <td class="num">{{ promoCode.usesCount }}{% if promoCode.maxUses %} / {{ promoCode.maxUses }}{% endif %}</td>
+                                <td class="num nowrap">{{ ((discountTotals[promoCode.id] ?? 0) / 100)|number_format(2, ',', ' ') }} €</td>
+                                <td>
+                                    {% if not promoCode.active %}<span class="badge">Désactivé</span>
+                                    {% elseif promoCode.isUsableAt(now) %}<span class="badge badge--completed">Utilisable</span>
+                                    {% elseif promoCode.exhausted %}<span class="badge badge--cancelled">Épuisé</span>
+                                    {% else %}<span class="badge">Hors période</span>{% endif %}
+                                </td>
+                                <td>{{ ui.post_button(path('promo_code_toggle', {id: promoCode.id}), promoCode.active ? 'Désactiver' : 'Réactiver', 'promo-code-toggle', 'btn btn--small') }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}
