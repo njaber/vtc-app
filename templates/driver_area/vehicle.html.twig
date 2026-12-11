@@ -1,0 +1,42 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block title %}Mon véhicule{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>{{ vehicle.model }} <span class="mono">{{ vehicle.licensePlate }}</span></h1>
+        <a class="btn" href="{{ path('driver_area_index') }}">Mes courses</a>
+    </header>
+
+    {% set issues = vehicle.serviceIssuesOn(now) %}
+    {% if issues is not empty %}
+        <div class="flash flash--error">Aucune course ne peut vous être affectée : {{ issues|join(', ') }}.</div>
+    {% endif %}
+
+    <div class="grid-2 grid-2--top">
+        <section class="card">
+            <h2>Compteur</h2>
+            <p>Dernier relevé : <strong>{{ vehicle.mileageKm is null ? 'aucun' : vehicle.mileageKm|number_format(0, ',', ' ') ~ ' km' }}</strong></p>
+            <form method="post" action="{{ path('driver_area_vehicle_mileage') }}" class="inline-form mileage-form">
+                <input type="hidden" name="_token" value="{{ csrf_token('vehicle-action') }}" data-controller="csrf-protection">
+                <label>Nouveau relevé <input type="number" name="kilometrage" min="{{ vehicle.mileageKm ?? 0 }}" required inputmode="numeric"> km</label>
+                <button class="btn btn--primary" type="submit">Enregistrer</button>
+            </form>
+            <p class="muted">Un relevé par semaine suffit : il sert à anticiper vidanges, révisions et pneus.</p>
+        </section>
+
+        <section class="card">
+            <h2>Entretiens à venir</h2>
+            {% set pending = vehicle.pendingMaintenance %}
+            {% if pending is empty %}
+                <p class="empty">Aucune intervention planifiée.</p>
+            {% else %}
+                <ul class="plain-list">
+                    {% for item in pending %}
+                        <li>{{ item.type.label }} {{ item.describeDue }} {{ include('admin/vehicle/_maintenance_status.html.twig') }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}

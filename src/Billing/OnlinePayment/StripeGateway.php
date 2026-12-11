@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Billing\OnlinePayment;
 
 use App\Entity\Invoice;
+use App\Entity\Ride;
 use App\Shared\Money;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\SignatureVerificationException;
@@ -33,29 +34,53 @@ final readonly class StripeGateway implements PaymentGateway
 
     public function checkoutUrl(Invoice $invoice, string $successUrl, string $cancelUrl): string
     {
+        return $this->createSession(
+            [CheckoutPurpose::Invoice->value => (string) $invoice->getId(), 'invoice_number' => $invoice->getNumber()],
+            $invoice->getBilledEmail(),
+            $invoice->getBalance(),
+            \sprintf('Facture %s', $invoice->getNumber()),
+            $invoice->getDescription(),
+            $successUrl,
+            $cancelUrl,
+        );
+    }
+
+    public function tipCheckoutUrl(Ride $ride, Money $amount, string $successUrl, string $cancelUrl): string
+    {
+        return $this->createSession(
+            [CheckoutPurpose::Tip->value => (string) $ride->getId(), 'ride_reference' => $ride->getReference()],
+            (string) $ride->getCustomer()->getEmail(),
+            $amount,
+            \sprintf('Pourboire pour la course %s', $ride->getReference()),
+            \sprintf('Reversé intégralement à %s', $ride->getDriver()?->getFirstName() ?? 'votre chauffeur'),
+            $successUrl,
+            $cancelUrl,
+        );
+    }
+
+    /**
+     * @param array<string, string> $metadata
+     */
+    private function createSession(array $metadata, string $email, Money $amount, string $name, string $description, string $successUrl, string $cancelUrl): string
+    {
         if (!$this->isEnabled()) {
             throw new OnlinePaymentFailed('Le paiement en ligne n\'est pas configuré.');
         }
-
-        $metadata = ['invoice_id' => (string) $invoice->getId(), 'invoice_number' => $invoice->getNumber()];
 
         try {
             $session = new StripeClient($this->secretKey)->checkout->sessions->create([
                 'mode' => 'payment',
                 'locale' => 'fr',
-                'customer_email' => $invoice->getBilledEmail(),
-                'client_reference_id' => (string) $invoice->getId(),
+                'customer_email' => $email,
+                'client_reference_id' => (string) reset($metadata),
                 'metadata' => $metadata,
                 'payment_intent_data' => ['metadata' => $metadata],
                 'line_items' => [[
                     'quantity' => 1,
                     'price_data' => [
                         'currency' => 'eur',
-                        'unit_amount' => $invoice->getBalance()->cents,
-                        'product_data' => [
-                            'name' => \sprintf('Facture %s', $invoice->getNumber()),
-                            'description' => $invoice->getDescription(),
-                        ],
+                        'unit_amount' => $amount->cents,
+                        'product_data' => ['name' => $name, 'description' => $description],
                     ],
                 ]],
                 'success_url' => $successUrl,
@@ -82,16 +107,23 @@ final readonly class StripeGateway implements PaymentGateway
             return null;
         }
 
-        $metadata = $session['metadata'] ?? null;
-        $invoiceId = \is_array($metadata) ? ($metadata['invoice_id'] ?? null) : null;
+        $metadata = \is_array($session['metadata'] ?? null) ? $session['metadata'] : [];
+        $purpose = null;
+        $subjectId = null;
+        foreach (CheckoutPurpose::cases() as $case) {
+            if (is_numeric($metadata[$case->value] ?? null)) {
+                $purpose = $case;
+                $subjectId = (int) $metadata[$case->value];
+            }
+        }
         $amount = $session['amount_total'] ?? null;
         $reference = $session['payment_intent'] ?? $session['id'] ?? null;
         $created = $event['created'] ?? null;
-        if (!is_numeric($invoiceId) || !\is_int($amount) || !\is_string($reference) || !\is_int($created)) {
+        if (null === $purpose || null === $subjectId || !\is_int($amount) || !\is_string($reference) || !\is_int($created)) {
             throw new OnlinePaymentFailed('Session Stripe incomplète.');
         }
 
-        return new CompletedCheckout((int) $invoiceId, $amount, $reference, new \DateTimeImmutable('@'.$created)->setTimezone(new \DateTimeZone(date_default_timezone_get())));
+        return new CompletedCheckout($purpose, $subjectId, $amount, $reference, new \DateTimeImmutable('@'.$created)->setTimezone(new \DateTimeZone(date_default_timezone_get())));
     }
 
     public function refund(string $paymentReference, Money $amount): string

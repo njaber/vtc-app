@@ -9,7 +9,7 @@
 
 {% block lines %}
     {% for line in invoice.lines %}
-        <tr><td>{{ line.description }}</td><td class="right">{{ line.amount.format }}</td></tr>
+        <tr><td>{{ line.description }}{% if line.disbursement %} (hors TVA){% endif %}</td><td class="right">{{ line.amount.format }}</td></tr>
     {% endfor %}
 {% endblock %}
 

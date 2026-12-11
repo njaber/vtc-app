@@ -29,7 +29,7 @@ abstract class AppWebTestCase extends WebTestCase
         $this->client = static::createClient();
         WebhookReceiver::reset();
         $this->entityManager()->getConnection()
-            ->executeStatement('TRUNCATE audit_log, webhook_delivery, webhook_endpoint, api_token, driver_document, driver_unavailability, quote, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle RESTART IDENTITY CASCADE');
+            ->executeStatement('TRUNCATE tip, ride_expense, maintenance_item, audit_log, webhook_delivery, webhook_endpoint, api_token, driver_document, driver_unavailability, quote, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle RESTART IDENTITY CASCADE');
     }
 
     protected function entityManager(): EntityManagerInterface

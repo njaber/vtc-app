@@ -41,6 +41,19 @@ final class InvalidRideTransition extends \DomainException
         ));
     }
 
+    /**
+     * @param non-empty-list<string> $issues
+     */
+    public static function vehicleUnavailable(array $issues): self
+    {
+        return new self(\sprintf('Véhicule indisponible à la date de la course : %s.', implode(', ', $issues)));
+    }
+
+    public static function tooEarlyForNoShow(\DateTimeImmutable $from): self
+    {
+        return new self(\sprintf('L\'absence du client ne peut être déclarée qu\'à partir de %s.', $from->format('H:i')));
+    }
+
     public static function driverAbsent(): self
     {
         return new self('Ce chauffeur est indisponible à l\'horaire de la course.');

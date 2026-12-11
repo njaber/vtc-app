@@ -26,7 +26,7 @@
         <thead><tr><th>Désignation</th><th class="num">Montant TTC</th></tr></thead>
         <tbody>
             {% for line in invoice.lines %}
-                <tr><td>{{ line.description }}</td><td class="num nowrap">{{ line.amount.format }}</td></tr>
+                <tr><td>{{ line.description }}{% if line.disbursement %} <span class="muted">(hors TVA)</span>{% endif %}</td><td class="num nowrap">{{ line.amount.format }}</td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -34,6 +34,7 @@
     <dl class="invoice__totals">
         <dt>Total HT</dt><dd>{{ invoice.totalExcludingTax.format }}</dd>
         <dt>TVA {{ invoice.vatRate }} %</dt><dd>{{ invoice.vatAmount.format }}</dd>
+        {% if invoice.disbursements.cents > 0 %}<dt>Débours (hors TVA)</dt><dd>{{ invoice.disbursements.format }}</dd>{% endif %}
         <dt class="invoice__grand">Total TTC</dt><dd class="invoice__grand">{{ invoice.totalIncludingTax.format }}</dd>
         {% if invoice.amountPaid.cents > 0 and not invoice.cancelled %}
             <dt>Déjà réglé</dt><dd>{{ invoice.amountPaid.format }}</dd>

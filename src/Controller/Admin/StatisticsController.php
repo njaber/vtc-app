@@ -77,6 +77,7 @@ final class StatisticsController extends AbstractController
             RideStatus::InProgress->value => '#8b5cf6',
             RideStatus::Completed->value => '#22c55e',
             RideStatus::Cancelled->value => '#9ca3af',
+            RideStatus::NoShow->value => '#ef4444',
         ];
 
         $chart = $charts->createChart(Chart::TYPE_DOUGHNUT);

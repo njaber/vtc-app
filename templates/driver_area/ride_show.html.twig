@@ -10,6 +10,9 @@
             {% if workflow_can(ride, 'start') %}
                 {{ ui.post_button(path('driver_area_ride_start', {id: ride.id}), 'Démarrer la course', 'ride-action', 'btn btn--primary') }}
             {% endif %}
+            {% if can_mark_no_show(ride) %}
+                {{ ui.post_button(path('driver_area_ride_no_show', {id: ride.id}), 'Client absent', 'ride-action', 'btn btn--danger', 'Le client ne s\'est pas présenté ? Des frais d\'absence lui seront facturés.') }}
+            {% endif %}
             {% if workflow_can(ride, 'complete') %}
                 {{ ui.complete_form(path('driver_area_ride_complete', {id: ride.id}), 'Terminer la course', 'Le client est arrivé à destination ?') }}
             {% endif %}
@@ -41,6 +44,28 @@
             </dl>
         </section>
     </div>
+
+    {% if ride.expenses is not empty or ride.canReceiveExpenses %}
+        <section class="card" id="frais">
+            <h2>Péages et stationnement</h2>
+            {{ include('expense/_list.html.twig', {ride: ride, receipt_route: 'driver_area_expense_receipt', review: false}) }}
+            {% if ride.canReceiveExpenses %}
+                <h3>Déclarer un frais</h3>
+                <p class="muted">Joignez le ticket : le montant est refacturé au client et vous est remboursé sur votre relevé une fois validé.</p>
+                {{ form_start(expenseForm) }}
+                    <div class="grid-2">
+                        {{ form_row(expenseForm.type) }}
+                        {{ form_row(expenseForm.amountCents) }}
+                    </div>
+                    {{ form_row(expenseForm.description) }}
+                    {{ form_row(expenseForm.receipt) }}
+                    <div class="actions">
+                        <button class="btn btn--primary" type="submit">Déclarer</button>
+                    </div>
+                {{ form_end(expenseForm) }}
+            {% endif %}
+        </section>
+    {% endif %}
 
     {{ include('tracking/_share.html.twig') }}
 {% endblock %}

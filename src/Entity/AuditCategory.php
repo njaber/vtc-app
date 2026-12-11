@@ -12,6 +12,7 @@ enum AuditCategory: string
     case Payroll = 'payroll';
     case Security = 'security';
     case Webhook = 'webhook';
+    case Fleet = 'fleet';
 
     public static function ofAction(string $action): self
     {
@@ -21,6 +22,7 @@ enum AuditCategory: string
             'statement' => self::Payroll,
             'security' => self::Security,
             'webhook' => self::Webhook,
+            'vehicle' => self::Fleet,
             default => self::Billing,
         };
     }
@@ -32,11 +34,12 @@ enum AuditCategory: string
     {
         return match ($this) {
             self::Ride => ['ride.'],
-            self::Billing => ['invoice.', 'credit_note.', 'payment.'],
+            self::Billing => ['invoice.', 'credit_note.', 'payment.', 'expense.', 'tip.'],
             self::Quote => ['quote.'],
             self::Payroll => ['statement.'],
             self::Security => ['security.'],
             self::Webhook => ['webhook.'],
+            self::Fleet => ['vehicle.'],
         };
     }
 
@@ -49,6 +52,7 @@ enum AuditCategory: string
             self::Payroll => 'Relevés',
             self::Security => 'Sécurité',
             self::Webhook => 'Webhooks',
+            self::Fleet => 'Flotte',
         };
     }
 }

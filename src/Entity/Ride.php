@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Booking\InvalidRideTransition;
+use App\Compliance\StoredFile;
 use App\Pricing\AppliedSurcharge;
 use App\Pricing\TimeSurcharge;
 use App\Pricing\Trip;
@@ -13,6 +14,8 @@ use App\Rating\InvalidRating;
 use App\Rating\RideRating;
 use App\Repository\RideRepository;
 use App\Shared\Money;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -23,6 +26,7 @@ class Ride
 {
     public const string RATING_REQUEST_DELAY = '-20 hours';
     public const string RATING_REQUEST_LIMIT = '-7 days';
+    public const int MAX_EXPENSES = 10;
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -128,6 +132,14 @@ class Ride
     #[ORM\Column(options: ['default' => 0])]
     private int $waitingCents = 0;
 
+    #[ORM\Column(options: ['default' => 0])]
+    private int $cancellationFeeCents = 0;
+
+    /** @var Collection<int, RideExpense> */
+    #[ORM\OneToMany(targetEntity: RideExpense::class, mappedBy: 'ride', cascade: ['persist'])]
+    #[ORM\OrderBy(['declaredAt' => \SortDirection::Ascending, 'id' => \SortDirection::Ascending])]
+    private Collection $expenses;
+
     /**
      * @param list<string> $stops
      */
@@ -151,6 +163,7 @@ class Ride
         }
 
         $this->stops = $stops;
+        $this->expenses = new ArrayCollection();
         $this->series = $series;
         $this->timeSurcharge = $surcharge?->kind;
         $this->timeSurchargePercent = $surcharge?->percent;
@@ -184,6 +197,10 @@ class Ride
         if ([] !== $issues) {
             throw InvalidRideTransition::invalidDocuments($issues);
         }
+        $vehicleIssues = $vehicle->serviceIssuesOn($this->pickupAt);
+        if ([] !== $vehicleIssues) {
+            throw InvalidRideTransition::vehicleUnavailable($vehicleIssues);
+        }
 
         $this->driver = $driver;
         $this->vehicle = $vehicle;
@@ -209,10 +226,101 @@ class Ride
         }
     }
 
-    public function cancel(\DateTimeImmutable $at): void
+    public function cancel(\DateTimeImmutable $at, ?Money $fee = null): void
     {
         $this->status = RideStatus::Cancelled;
         $this->cancelledAt = $at;
+        $this->cancellationFeeCents = $fee->cents ?? 0;
+    }
+
+    public function markNoShow(\DateTimeImmutable $at, Money $fee): void
+    {
+        $this->status = RideStatus::NoShow;
+        $this->cancelledAt = $at;
+        $this->cancellationFeeCents = $fee->cents;
+    }
+
+    public function getCancellationFee(): Money
+    {
+        return Money::fromCents($this->cancellationFeeCents);
+    }
+
+    public function isChargedWithoutService(): bool
+    {
+        return \in_array($this->status, [RideStatus::Cancelled, RideStatus::NoShow], true) && $this->cancellationFeeCents > 0;
+    }
+
+    public function isBillable(): bool
+    {
+        return RideStatus::Completed === $this->status || $this->isChargedWithoutService();
+    }
+
+    public function getBillableAmount(): Money
+    {
+        return match (true) {
+            RideStatus::Completed === $this->status => $this->getPrice(),
+            $this->isChargedWithoutService() => $this->getCancellationFee(),
+            default => Money::zero(),
+        };
+    }
+
+    public function getFeeLabel(): string
+    {
+        return RideStatus::NoShow === $this->status ? 'Client absent' : 'Frais d\'annulation tardive';
+    }
+
+    public function getEndedAt(): ?\DateTimeImmutable
+    {
+        return $this->completedAt ?? $this->cancelledAt;
+    }
+
+    public function canReceiveExpenses(): bool
+    {
+        return \in_array($this->status, [RideStatus::InProgress, RideStatus::Completed], true)
+            && null === $this->invoice
+            && $this->expenses->count() < self::MAX_EXPENSES;
+    }
+
+    public function declareExpense(RideExpenseType $type, Money $amount, ?string $description, ?StoredFile $receipt, \DateTimeImmutable $at): RideExpense
+    {
+        if (!\in_array($this->status, [RideStatus::InProgress, RideStatus::Completed], true)) {
+            throw new \DomainException('Les frais se déclarent pendant ou après la course.');
+        }
+        if (null !== $this->invoice) {
+            throw new \DomainException(\sprintf('La course %s est déjà facturée.', $this->getReference()));
+        }
+        if ($this->expenses->count() >= self::MAX_EXPENSES) {
+            throw new \DomainException(\sprintf('Au plus %d frais par course.', self::MAX_EXPENSES));
+        }
+
+        $expense = new RideExpense($this, $type, $amount, $description, $receipt, $at);
+        $this->expenses->add($expense);
+
+        return $expense;
+    }
+
+    /** @return Collection<int, RideExpense> */
+    public function getExpenses(): Collection
+    {
+        return $this->expenses;
+    }
+
+    public function hasPendingExpenses(): bool
+    {
+        return $this->expenses->exists(static fn (int $key, RideExpense $expense) => $expense->isPending());
+    }
+
+    /**
+     * @return list<RideExpense>
+     */
+    public function getApprovedExpenses(): array
+    {
+        return array_values($this->expenses->filter(static fn (RideExpense $expense) => $expense->isApproved())->toArray());
+    }
+
+    public function getApprovedExpensesTotal(): Money
+    {
+        return array_reduce($this->getApprovedExpenses(), static fn (Money $total, RideExpense $expense) => $total->add($expense->getAmount()), Money::zero());
     }
 
     public function getId(): ?int
@@ -376,8 +484,11 @@ class Ride
 
     public function attachToInvoice(Invoice $invoice): void
     {
-        if (RideStatus::Completed !== $this->status) {
+        if (!$this->isBillable()) {
             throw new \DomainException(\sprintf('La course %s n\'est pas terminée : elle ne peut pas être facturée.', $this->getReference()));
+        }
+        if ($this->hasPendingExpenses()) {
+            throw new \DomainException(\sprintf('La course %s a des frais à valider.', $this->getReference()));
         }
         if (null !== $this->invoice && $this->invoice !== $invoice) {
             throw new \DomainException(\sprintf('La course %s est déjà facturée (%s).', $this->getReference(), $this->invoice->getNumber()));

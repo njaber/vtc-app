@@ -13,6 +13,7 @@ use App\Booking\Event\RideAssigned;
 use App\Booking\Event\RideBooked;
 use App\Booking\Event\RideCancelled;
 use App\Booking\Event\RideCompleted;
+use App\Booking\Event\RideMarkedNoShow;
 use App\Booking\Event\RideStarted;
 use App\Entity\Invoice;
 use App\Entity\Ride;
@@ -54,6 +55,12 @@ final readonly class PublishWebhooks
     public function onRideCancelled(RideCancelled $event): void
     {
         $this->ride(WebhookEventType::RideCancelled, $event->ride);
+    }
+
+    #[AsEventListener]
+    public function onRideMarkedNoShow(RideMarkedNoShow $event): void
+    {
+        $this->ride(WebhookEventType::RideNoShow, $event->ride);
     }
 
     #[AsEventListener]

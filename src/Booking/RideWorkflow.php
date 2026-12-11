@@ -7,16 +7,20 @@ namespace App\Booking;
 use App\Booking\Event\RideAssigned;
 use App\Booking\Event\RideCancelled;
 use App\Booking\Event\RideCompleted;
+use App\Booking\Event\RideMarkedNoShow;
 use App\Booking\Event\RideStarted;
 use App\Entity\Driver;
 use App\Entity\Ride;
+use App\Pricing\CancellationPolicy;
 use App\Pricing\WaitingCharges;
 use App\Repository\DriverUnavailabilityRepository;
 use App\Repository\RideRepository;
+use App\Shared\Money;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Workflow\WorkflowInterface;
+use Twig\Attribute\AsTwigFunction;
 
 final readonly class RideWorkflow
 {
@@ -30,6 +34,7 @@ final readonly class RideWorkflow
         private EventDispatcherInterface $eventDispatcher,
         private ClockInterface $clock,
         private WaitingCharges $waitingCharges,
+        private CancellationPolicy $cancellationPolicy,
     ) {
     }
 
@@ -77,12 +82,43 @@ final readonly class RideWorkflow
         });
     }
 
-    public function cancel(Ride $ride): void
+    public function cancel(Ride $ride, bool $chargeLateFee = false): void
     {
         $this->ensureCan($ride, RideTransition::Cancel);
-        $this->apply($ride, RideTransition::Cancel);
-        $this->entityManager->flush();
-        $this->eventDispatcher->dispatch(new RideCancelled($ride));
+        $fee = $chargeLateFee ? $this->lateCancellationFee($ride) : Money::zero();
+
+        $this->entityManager->wrapInTransaction(function () use ($ride, $fee): void {
+            $this->apply($ride, RideTransition::Cancel, [RideMarkingStore::FEE => $fee]);
+            $this->entityManager->flush();
+            $this->eventDispatcher->dispatch(new RideCancelled($ride));
+        });
+    }
+
+    public function markNoShow(Ride $ride): void
+    {
+        $this->ensureCan($ride, RideTransition::NoShow);
+        $from = $this->cancellationPolicy->noShowDeclarableFrom($ride);
+        if ($this->clock->now() < $from) {
+            throw InvalidRideTransition::tooEarlyForNoShow($from);
+        }
+
+        $this->entityManager->wrapInTransaction(function () use ($ride): void {
+            $this->apply($ride, RideTransition::NoShow, [RideMarkingStore::FEE => $this->cancellationPolicy->noShowFee($ride)]);
+            $this->entityManager->flush();
+            $this->eventDispatcher->dispatch(new RideMarkedNoShow($ride));
+        });
+    }
+
+    #[AsTwigFunction('late_cancellation_fee')]
+    public function lateCancellationFee(Ride $ride): Money
+    {
+        return $this->cancellationPolicy->lateCancellationFee($ride, $this->clock->now());
+    }
+
+    #[AsTwigFunction('can_mark_no_show')]
+    public function canMarkNoShow(Ride $ride): bool
+    {
+        return $this->can($ride, RideTransition::NoShow) && $this->clock->now() >= $this->cancellationPolicy->noShowDeclarableFrom($ride);
     }
 
     private function ensureCan(Ride $ride, RideTransition $transition): void

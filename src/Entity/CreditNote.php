@@ -41,6 +41,9 @@ class CreditNote
     #[ORM\Column]
     private int $totalCents;
 
+    #[ORM\Column(options: ['default' => 0])]
+    private int $disbursementCents = 0;
+
     #[ORM\Column(type: Types::SMALLINT)]
     private int $vatRate;
 
@@ -61,6 +64,7 @@ class CreditNote
         $this->description = \sprintf('Annulation de la facture %s — %s', $invoice->getNumber(), $invoice->getDescription());
         $this->reason = trim($reason);
         $this->totalCents = $invoice->getTotalIncludingTax()->cents;
+        $this->disbursementCents = $invoice->getDisbursements()->cents;
         $this->vatRate = $invoice->getVatRate();
         $this->issuedAt = $issuedAt;
     }
@@ -120,13 +124,23 @@ class CreditNote
         return Money::fromCents($this->totalCents);
     }
 
+    public function getDisbursements(): Money
+    {
+        return Money::fromCents($this->disbursementCents);
+    }
+
+    public function getTaxableTotal(): Money
+    {
+        return Money::fromCents($this->totalCents - $this->disbursementCents);
+    }
+
     public function getTotalExcludingTax(): Money
     {
-        return $this->getTotalIncludingTax()->excludingVat($this->vatRate);
+        return $this->getTaxableTotal()->excludingVat($this->vatRate);
     }
 
     public function getVatAmount(): Money
     {
-        return $this->getTotalIncludingTax()->subtract($this->getTotalExcludingTax());
+        return $this->getTaxableTotal()->subtract($this->getTotalExcludingTax());
     }
 }

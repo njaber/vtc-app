@@ -70,7 +70,7 @@ final readonly class MonthlyInvoicing
     {
         $months = [];
         foreach ($rides as $ride) {
-            $completedAt = $ride->getCompletedAt() ?? $ride->getPickupAt();
+            $completedAt = $ride->getEndedAt() ?? $ride->getPickupAt();
             $months[$completedAt->format('Y-m')] = self::MONTHS[(int) $completedAt->format('n') - 1].' '.$completedAt->format('Y');
         }
         ksort($months);

@@ -7,6 +7,7 @@
         <tr><td colspan="2" style="padding:6px 0;">{{ invoice.description }}</td></tr>
         <tr><td style="padding:6px 0;color:#6b7280;">Total HT</td><td style="padding:6px 0;text-align:right;">{{ invoice.totalExcludingTax.format }}</td></tr>
         <tr><td style="padding:6px 0;color:#6b7280;">TVA {{ invoice.vatRate }} %</td><td style="padding:6px 0;text-align:right;">{{ invoice.vatAmount.format }}</td></tr>
+        {% if invoice.disbursements.cents > 0 %}<tr><td style="padding:6px 0;color:#6b7280;">Débours (hors TVA)</td><td style="padding:6px 0;text-align:right;">{{ invoice.disbursements.format }}</td></tr>{% endif %}
         <tr><td style="padding:8px 0;border-top:1px solid #e5e7eb;"><strong>Total TTC</strong></td><td style="padding:8px 0;border-top:1px solid #e5e7eb;text-align:right;"><strong>{{ invoice.totalIncludingTax.format }}</strong></td></tr>
     </table>
     {% if not invoice.dueOnReceipt %}<p>Échéance de paiement : <strong>{{ invoice.dueAt|date('d/m/Y') }}</strong>.</p>{% endif %}

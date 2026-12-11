@@ -8,7 +8,8 @@
         <h1>Course {{ ride.reference }} {{ ui.status(ride.status) }}</h1>
         <div class="actions">
             {% if is_granted('RIDE_CANCEL', ride) %}
-                {{ ui.post_button(path('account_ride_cancel', {id: ride.id}), 'Annuler la course', 'ride-action', 'btn btn--danger', 'Annuler cette course ?') }}
+                {% set lateFee = late_cancellation_fee(ride) %}
+                {{ ui.post_button(path('account_ride_cancel', {id: ride.id}), 'Annuler la course', 'ride-action', 'btn btn--danger', lateFee.cents > 0 ? 'Annuler cette course ? Des frais d\'annulation tardive de ' ~ lateFee.format ~ ' vous seront facturés.' : 'Annuler cette course ?') }}
             {% endif %}
             {% if ride.invoice %}
                 <a class="btn" href="{{ path('account_invoice_show', {id: ride.invoice.id}) }}">Facture {{ ride.invoice.number }}</a>
@@ -16,6 +17,10 @@
             <a class="btn btn--ghost" href="{{ path('account_index') }}">Retour</a>
         </div>
     </header>
+
+    {% if is_granted('RIDE_CANCEL', ride) and late_cancellation_fee(ride).cents > 0 %}
+        <p class="notice">Annulation tardive : annuler maintenant entraîne des frais de {{ late_cancellation_fee(ride).format }}.</p>
+    {% endif %}
 
     {{ include('tracking/_map.html.twig') }}
 
@@ -33,6 +38,7 @@
                 {% if ride.series %}<dt>Trajet régulier</dt><dd>{{ ride.series.describeSchedule }}</dd>{% endif %}
                 {% if ride.waitingTime %}<dt>Attente</dt><dd>{{ ride.waitingTime.label }}{% if ride.waitingTime.charge.cents > 0 %} : {{ ride.waitingTime.charge.format }}{% endif %}</dd>{% endif %}
                 {% if ride.timeSurcharge %}<dt>Majoration</dt><dd>{{ ride.timeSurcharge.label }}</dd>{% endif %}
+                {% if ride.chargedWithoutService %}<dt>{{ ride.feeLabel }}</dt><dd><strong>{{ ride.cancellationFee.format }}</strong> facturés</dd>{% endif %}
                 {% if ride.discount.cents > 0 %}<dt>Remise</dt><dd>{{ ride.promoCode.code }} : −{{ ride.discount.format }} <span class="muted">(prix catalogue {{ ride.listPrice.format }})</span></dd>{% endif %}
             </dl>
         </section>
@@ -52,6 +58,37 @@
             {% endif %}
         </section>
     </div>
+
+    {% set tip = ride_tip(ride) %}
+    {% if tip %}
+        <section class="card" id="pourboire">
+            <h2>Pourboire</h2>
+            <p>Merci ! Votre pourboire de <strong>{{ tip.amount.format }}</strong> a été reversé à {{ ride.driver.firstName }}.</p>
+        </section>
+    {% elseif can_tip(ride) %}
+        <section class="card card--narrow" id="pourboire">
+            <h2>Laisser un pourboire à {{ ride.driver.firstName }}</h2>
+            {% if tipReturn == 'merci' %}
+                <p class="notice">Paiement reçu par Stripe : votre pourboire apparaîtra ici dans quelques instants.</p>
+            {% elseif tipReturn == 'annule' %}
+                <p class="muted">Paiement annulé : aucun montant n'a été prélevé.</p>
+            {% endif %}
+            <p class="muted">Il est reversé en totalité à votre chauffeur, sans commission.</p>
+            <div class="tip-choices">
+                {% for euros in tipSuggestions %}
+                    <form method="post" action="{{ path('account_ride_tip', {id: ride.id}) }}" class="inline-form" data-turbo="false">
+                        <input type="hidden" name="_token" value="{{ csrf_token('ride-tip') }}" data-controller="csrf-protection">
+                        <button class="btn" type="submit" name="montant" value="{{ euros }}">{{ euros }} €</button>
+                    </form>
+                {% endfor %}
+                <form method="post" action="{{ path('account_ride_tip', {id: ride.id}) }}" class="inline-form tip-custom" data-turbo="false">
+                    <input type="hidden" name="_token" value="{{ csrf_token('ride-tip') }}" data-controller="csrf-protection">
+                    <label>Autre montant <input type="number" name="montant" min="1" max="{{ tip_max() }}" step="1" required inputmode="numeric"> €</label>
+                    <button class="btn btn--primary" type="submit">Donner</button>
+                </form>
+            </div>
+        </section>
+    {% endif %}
 
     {% if ride.rating %}
         <section class="card" id="note">

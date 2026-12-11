@@ -6,9 +6,13 @@ namespace App\Command;
 
 use App\Billing\CreditNoteIssuer;
 use App\Billing\MonthlyInvoicing;
+use App\Billing\OnlinePayment\CheckoutPurpose;
+use App\Billing\OnlinePayment\CompletedCheckout;
 use App\Billing\PaymentData;
 use App\Billing\PaymentRecorder;
 use App\Billing\PaymentRefunder;
+use App\Billing\RideExpenseData;
+use App\Billing\RideExpenses;
 use App\Booking\RecurringRides;
 use App\Booking\RideBooker;
 use App\Booking\RideBooking;
@@ -22,19 +26,24 @@ use App\Entity\Driver;
 use App\Entity\DriverDocument;
 use App\Entity\DriverDocumentType;
 use App\Entity\Invoice;
+use App\Entity\MaintenanceType;
 use App\Entity\PaymentMethod;
 use App\Entity\PromoCode;
 use App\Entity\Quote;
 use App\Entity\Ride;
+use App\Entity\RideExpenseType;
 use App\Entity\User;
 use App\Entity\Vehicle;
 use App\Entity\VehicleCategory;
+use App\Fleet\MaintenanceCompletion;
+use App\Fleet\VehicleMaintenance;
 use App\Payroll\DriverStatements;
 use App\Quoting\QuoteIssuer;
 use App\Quoting\QuoteRequest;
 use App\Quoting\QuoteResponses;
 use App\Rating\RideRater;
 use App\Security\AccountProvisioner;
+use App\Tipping\Tips;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
@@ -70,6 +79,9 @@ final readonly class LoadDemoDataCommand
         private Unavailabilities $unavailabilities,
         private QuoteIssuer $quotes,
         private QuoteResponses $quoteResponses,
+        private RideExpenses $expenses,
+        private Tips $tips,
+        private VehicleMaintenance $maintenance,
         #[Autowire('%kernel.environment%')]
         private string $environment,
     ) {
@@ -121,7 +133,7 @@ final readonly class LoadDemoDataCommand
             ['Lucas', 'Moreau', 'lucas.moreau@example.com', '06 33 44 55 66', 'VTC-092-1003', ['Tesla Model 3', 'GC-303-EF', VehicleCategory::Standard], false],
             ['Sarah', 'Petit', 'sarah.petit@example.com', '06 44 55 66 77', 'VTC-093-1004', ['Mercedes Classe V', 'GD-404-GH', VehicleCategory::Van], true],
         ]);
-        $this->vehicle('Peugeot 508', 'GE-505-IJ', VehicleCategory::Standard);
+        $spare = $this->vehicle('Peugeot 508', 'GE-505-IJ', VehicleCategory::Standard);
         $drivers[3]->getDocument(DriverDocumentType::Insurance)?->renew(new \DateTimeImmutable('+20 days'), null, new \DateTimeImmutable());
 
         $this->entityManager->flush();
@@ -132,6 +144,7 @@ final readonly class LoadDemoDataCommand
 
         $this->loadHistory($customers, [$drivers[0], $drivers[1], $drivers[3]]);
         Clock::set(new NativeClock());
+        $this->loadFleet($drivers, $spare);
 
         $trips = [
             [0, '12 rue de Rivoli, Paris', 'Aéroport Paris-Charles de Gaulle', '+1 day 06:30', 34.0, true, 2, VehicleCategory::Standard, 'NOEL'],
@@ -158,6 +171,11 @@ final readonly class LoadDemoDataCommand
         $this->workflow->cancel($rides[4]);
         $this->workflow->assign($rides[6], $drivers[0]);
         $this->workflow->start($rides[6]);
+        $toll = new RideExpenseData();
+        $toll->type = RideExpenseType::Toll;
+        $toll->amountCents = 310;
+        $toll->description = 'A1 Saint-Denis';
+        $this->expenses->declare($rides[6], $toll);
 
         $commute = new RideSeriesRequest();
         $commute->pickupAddress = '12 rue de Rivoli, Paris';
@@ -211,6 +229,7 @@ final readonly class LoadDemoDataCommand
 
         $comments = [null, null, 'Chauffeur ponctuel et très aimable.', 'Voiture impeccable, conduite souple.', 'Parfait, merci !', 'Un peu de retard mais trajet agréable.'];
         $cancelled = null;
+        $noShow = null;
         $month = null;
 
         mt_srand(77);
@@ -229,15 +248,38 @@ final readonly class LoadDemoDataCommand
             $ride = $this->book($customers[mt_rand(0, \count($customers) - 1)], $from, $to, $pickupAt->format('Y-m-d H:i'), $km, $airport, mt_rand(1, $category->seats() - 1), $category, 0 === mt_rand(0, 4) ? 'BIENVENUE10' : null);
             $this->workflow->assign($ride, $driver);
 
+            if (null === $noShow && $daysAgo < 45) {
+                $noShow = $ride;
+                Clock::set(new MockClock($pickupAt->modify('+25 minutes')));
+                $this->workflow->markNoShow($ride);
+                continue;
+            }
+
             Clock::set(new MockClock($pickupAt));
             $this->workflow->start($ride);
+            $toll = null;
+            if ($airport) {
+                $expense = new RideExpenseData();
+                $expense->type = $km > 30 ? RideExpenseType::Toll : RideExpenseType::Parking;
+                $expense->amountCents = $km > 30 ? 680 : 450;
+                $expense->description = $km > 30 ? 'Autoroute A1' : 'Dépose-minute';
+                $toll = $this->expenses->declare($ride, $expense);
+            }
             Clock::set(new MockClock($pickupAt->modify(\sprintf('+%d minutes', (int) ($km * 2) + 10))));
             $this->workflow->complete($ride);
+            if (null !== $toll) {
+                Clock::set(new MockClock($pickupAt->modify('+4 hours')));
+                $this->expenses->approve($toll);
+            }
             $this->entityManager->refresh($ride);
 
             if (mt_rand(0, 9) < 6) {
                 Clock::set(new MockClock($pickupAt->modify('+1 day 09:00')));
-                $this->rater->rate($ride, [5, 5, 5, 4, 4, 3][mt_rand(0, 5)], $comments[mt_rand(0, \count($comments) - 1)]);
+                $stars = [5, 5, 5, 4, 4, 3][mt_rand(0, 5)];
+                $this->rater->rate($ride, $stars, $comments[mt_rand(0, \count($comments) - 1)]);
+                if (5 === $stars && 0 === mt_rand(0, 1)) {
+                    $this->tips->record(new CompletedCheckout(CheckoutPurpose::Tip, (int) $ride->getId(), 100 * [2, 5, 10][mt_rand(0, 2)], 'pi_demo_tip_'.$ride->getId(), $pickupAt->modify('+1 day 09:05')));
+                }
             }
 
             $invoice = $ride->getInvoice();
@@ -266,6 +308,36 @@ final readonly class LoadDemoDataCommand
                 }
             }
         }
+    }
+
+    /**
+     * @param list<Driver> $drivers
+     */
+    private function loadFleet(array $drivers, Vehicle $spare): void
+    {
+        $today = new \DateTimeImmutable('today');
+        foreach ([[58_400, 0], [121_900, 1], [33_200, 2], [87_650, 3]] as [$km, $index]) {
+            $drivers[$index]->getVehicle()?->setMileageKm($km);
+        }
+
+        $prius = $drivers[0]->getVehicle() ?? throw new \LogicException('Véhicule manquant.');
+        $prius->scheduleMaintenance(MaintenanceType::OilChange, $today->modify('+4 months'), 60_000);
+        $prius->scheduleMaintenance(MaintenanceType::TechnicalInspection, $today->modify('+20 days'), null);
+
+        $classE = $drivers[1]->getVehicle() ?? throw new \LogicException('Véhicule manquant.');
+        $service = $classE->scheduleMaintenance(MaintenanceType::Service, $today->modify('-3 months'), 120_000);
+        $classE->scheduleMaintenance(MaintenanceType::Tyres, null, 125_000, 'Pneus hiver');
+        $classV = $drivers[3]->getVehicle() ?? throw new \LogicException('Véhicule manquant.');
+        $classV->scheduleMaintenance(MaintenanceType::TechnicalInspection, $today->modify('+2 months'), null);
+        $spare->setMileageKm(142_300);
+        $this->entityManager->flush();
+
+        $done = new MaintenanceCompletion();
+        $done->doneOn = $today->modify('-3 months +2 days');
+        $done->doneKm = 119_400;
+        $done->costCents = 42_000;
+        $this->maintenance->complete($service, $done);
+        $this->maintenance->putOutOfService($spare, 'Carrosserie arrière à reprendre après un accrochage');
     }
 
     private function issueMonthlyInvoices(\DateTimeImmutable $at, \DateTimeImmutable $today): void
@@ -311,7 +383,7 @@ final readonly class LoadDemoDataCommand
     private function purge(): void
     {
         $connection = $this->entityManager->getConnection();
-        $connection->executeStatement('TRUNCATE audit_log, webhook_delivery, webhook_endpoint, api_token, driver_document, driver_unavailability, quote, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
+        $connection->executeStatement('TRUNCATE tip, ride_expense, maintenance_item, audit_log, webhook_delivery, webhook_endpoint, api_token, driver_document, driver_unavailability, quote, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
         $this->entityManager->clear();
     }
 

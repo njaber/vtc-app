@@ -8,6 +8,7 @@ use App\Entity\Vehicle;
 use App\Entity\VehicleCategory;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
+use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -26,7 +27,8 @@ final class VehicleType extends AbstractType
                 'label' => 'Gamme',
                 'class' => VehicleCategory::class,
                 'choice_label' => static fn (VehicleCategory $category) => \sprintf('%s (%d places)', $category->label(), $category->seats()),
-            ]);
+            ])
+            ->add('mileageKm', IntegerType::class, ['label' => 'Kilométrage', 'required' => false, 'attr' => ['min' => 0]]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

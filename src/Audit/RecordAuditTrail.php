@@ -7,16 +7,22 @@ namespace App\Audit;
 use App\Billing\Event\CreditNoteIssued;
 use App\Billing\Event\InvoiceIssued;
 use App\Billing\Event\PaymentRecorded;
+use App\Billing\Event\RideExpenseDeclared;
+use App\Billing\Event\RideExpenseReviewed;
 use App\Booking\Event\RideAssigned;
 use App\Booking\Event\RideBooked;
 use App\Booking\Event\RideCancelled;
 use App\Booking\Event\RideCompleted;
+use App\Booking\Event\RideMarkedNoShow;
 use App\Booking\Event\RideStarted;
 use App\Entity\Ride;
 use App\Entity\User;
+use App\Fleet\Event\MaintenanceCompleted;
+use App\Fleet\Event\VehicleServiceChanged;
 use App\Payroll\Event\DriverStatementIssued;
 use App\Quoting\Event\QuoteIssued;
 use App\Security\Event\TwoFactorChanged;
+use App\Tipping\Event\TipReceived;
 use Scheb\TwoFactorBundle\Security\Http\Authenticator\TwoFactorAuthenticator;
 use Scheb\TwoFactorBundle\Security\TwoFactor\Event\TwoFactorAuthenticationEvent;
 use Scheb\TwoFactorBundle\Security\TwoFactor\Event\TwoFactorAuthenticationEvents;
@@ -64,7 +70,64 @@ final readonly class RecordAuditTrail
     #[AsEventListener]
     public function onRideCancelled(RideCancelled $event): void
     {
-        $this->ride('ride.cancelled', $event->ride, \sprintf('Course %s annulée', $event->ride->getReference()));
+        $ride = $event->ride;
+        $this->ride('ride.cancelled', $ride, $ride->isChargedWithoutService()
+            ? \sprintf('Course %s annulée tardivement (frais de %s)', $ride->getReference(), $ride->getCancellationFee()->format())
+            : \sprintf('Course %s annulée', $ride->getReference()));
+    }
+
+    #[AsEventListener]
+    public function onRideMarkedNoShow(RideMarkedNoShow $event): void
+    {
+        $ride = $event->ride;
+        $this->ride('ride.no_show', $ride, \sprintf('Client absent pour la course %s (frais de %s)', $ride->getReference(), $ride->getCancellationFee()->format()));
+    }
+
+    #[AsEventListener]
+    public function onRideExpenseDeclared(RideExpenseDeclared $event): void
+    {
+        $expense = $event->expense;
+        $this->trail->record('expense.declared', \sprintf('%s de %s déclaré sur la course %s', $expense->getType()->label(), $expense->getAmount()->format(), $expense->getRide()->getReference()), AuditSubject::of('ride', $expense->getRide()->getId()));
+    }
+
+    #[AsEventListener]
+    public function onRideExpenseReviewed(RideExpenseReviewed $event): void
+    {
+        $expense = $event->expense;
+        $this->trail->record(
+            $expense->isApproved() ? 'expense.approved' : 'expense.rejected',
+            \sprintf('%s de %s %s sur la course %s', $expense->getType()->label(), $expense->getAmount()->format(), $expense->isApproved() ? 'validé' : 'refusé', $expense->getRide()->getReference()),
+            AuditSubject::of('ride', $expense->getRide()->getId()),
+            null === $expense->getRejectionReason() ? [] : ['reason' => $expense->getRejectionReason()],
+        );
+    }
+
+    #[AsEventListener]
+    public function onTipReceived(TipReceived $event): void
+    {
+        $tip = $event->tip;
+        $this->trail->record('tip.received', \sprintf('Pourboire de %s pour %s (course %s)', $tip->getAmount()->format(), $tip->getDriver()->getFullName(), $tip->getRide()->getReference()), AuditSubject::of('ride', $tip->getRide()->getId()), actor: (string) $tip->getRide()->getCustomer()->getEmail());
+    }
+
+    #[AsEventListener]
+    public function onVehicleServiceChanged(VehicleServiceChanged $event): void
+    {
+        $vehicle = $event->vehicle;
+        $this->trail->record(
+            $vehicle->isOutOfService() ? 'vehicle.out_of_service' : 'vehicle.back_in_service',
+            $vehicle->isOutOfService()
+                ? \sprintf('Véhicule %s immobilisé : %s', $vehicle->getLicensePlate(), $vehicle->getOutOfServiceReason())
+                : \sprintf('Véhicule %s remis en service', $vehicle->getLicensePlate()),
+            AuditSubject::of('vehicle', $vehicle->getId()),
+            $vehicle->isOutOfService() ? ['rides_to_reassign' => $event->ridesToReassign] : [],
+        );
+    }
+
+    #[AsEventListener]
+    public function onMaintenanceCompleted(MaintenanceCompleted $event): void
+    {
+        $item = $event->item;
+        $this->trail->record('vehicle.maintenance_done', \sprintf('%s faite sur %s', $item->getType()->label(), $item->getVehicle()->getLicensePlate()), AuditSubject::of('vehicle', $item->getVehicle()->getId()));
     }
 
     #[AsEventListener]

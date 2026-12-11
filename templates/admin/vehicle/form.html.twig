@@ -15,7 +15,10 @@
                 {{ form_row(form.model) }}
                 {{ form_row(form.licensePlate) }}
             </div>
-            {{ form_row(form.category) }}
+            <div class="grid-2">
+                {{ form_row(form.category) }}
+                {{ form_row(form.mileageKm) }}
+            </div>
             <div class="actions">
                 <button class="btn btn--primary" type="submit">Enregistrer</button>
                 <a class="btn btn--ghost" href="{{ path('vehicle_index') }}">Annuler</a>

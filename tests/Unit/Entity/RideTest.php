@@ -60,10 +60,11 @@ final class RideTest extends TestCase
     public static function enabledTransitions(): iterable
     {
         yield 'réservée' => [RideStatus::Booked, ['assign', 'cancel']];
-        yield 'affectée' => [RideStatus::Assigned, ['assign', 'start', 'cancel']];
+        yield 'affectée' => [RideStatus::Assigned, ['assign', 'start', 'cancel', 'no_show']];
         yield 'en cours' => [RideStatus::InProgress, ['complete']];
         yield 'terminée' => [RideStatus::Completed, []];
         yield 'annulée' => [RideStatus::Cancelled, []];
+        yield 'client absent' => [RideStatus::NoShow, []];
     }
 
     /**

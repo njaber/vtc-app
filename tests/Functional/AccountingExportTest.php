@@ -27,7 +27,7 @@ final class AccountingExportTest extends AppWebTestCase
         self::assertStringStartsWith("\u{FEFF}Numéro;Date;Client", $lines[0]);
         self::assertCount(2, $lines);
         self::assertStringStartsWith($invoice->getNumber().';', $lines[1]);
-        self::assertStringEndsWith(';24,18;2,42;26,60;0,00;26,60;', $lines[1]);
+        self::assertStringEndsWith(';24,18;2,42;0,00;26,60;0,00;26,60;', $lines[1]);
     }
 
     public function testJournalIsEmptyOutsideThePeriod(): void

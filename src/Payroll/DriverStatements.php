@@ -10,6 +10,7 @@ use App\Entity\DriverStatement;
 use App\Payroll\Event\DriverStatementIssued;
 use App\Repository\DriverStatementRepository;
 use App\Repository\RideRepository;
+use App\Repository\TipRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -19,6 +20,7 @@ final readonly class DriverStatements
 {
     public function __construct(
         private RideRepository $rides,
+        private TipRepository $tips,
         private DriverStatementRepository $statements,
         private InvoiceNumberGenerator $numbers,
         private EntityManagerInterface $entityManager,
@@ -45,7 +47,14 @@ final readonly class DriverStatements
     {
         $month = self::monthOf($month);
 
-        return DriverEarnings::of($this->rides->findPayableForDriver($driver, $month, $month->modify('+1 month')), $this->commissionRate, $this->vatRate);
+        $until = $month->modify('+1 month');
+
+        return DriverEarnings::of(
+            $this->rides->findPayableForDriver($driver, $month, $until),
+            $this->commissionRate,
+            $this->vatRate,
+            $this->tips->findForDriverBetween($driver, $month, $until),
+        );
     }
 
     /**
@@ -60,13 +69,13 @@ final readonly class DriverStatements
 
         $issued = $this->entityManager->wrapInTransaction(function () use ($month): array {
             $issued = [];
-            foreach ($this->rides->findDriversWithCompletedRidesBetween($month, $month->modify('+1 month')) as $driver) {
+            foreach ($this->rides->findDriversToPayBetween($month, $month->modify('+1 month')) as $driver) {
                 if ($this->statements->existsFor($driver, $month)) {
                     continue;
                 }
 
                 $earnings = $this->earnings($driver, $month);
-                if (0 === $earnings->rideCount()) {
+                if ($earnings->isEmpty()) {
                     continue;
                 }
 

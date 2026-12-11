@@ -1,0 +1,142 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}{{ vehicle.model }} · {{ vehicle.licensePlate }}{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>
+            {{ vehicle.model }} <span class="mono">{{ vehicle.licensePlate }}</span>
+            {% if vehicle.outOfService %}<span class="badge badge--danger">Immobilisé</span>{% endif %}
+        </h1>
+        <div class="actions">
+            <a class="btn" href="{{ path('vehicle_edit', {id: vehicle.id}) }}">Modifier</a>
+            <a class="btn btn--ghost" href="{{ path('vehicle_index') }}">Retour</a>
+        </div>
+    </header>
+
+    {% set issues = vehicle.serviceIssuesOn(now) %}
+    {% if issues is not empty %}
+        <p class="notice">Ce véhicule ne peut pas être affecté : {{ issues|join(', ') }}.</p>
+    {% endif %}
+
+    <div class="grid-2 grid-2--top">
+        <section class="card">
+            <h2>Véhicule</h2>
+            <dl class="details">
+                <dt>Gamme</dt><dd>{{ vehicle.category.label }} ({{ vehicle.category.seats }} places)</dd>
+                <dt>Chauffeur</dt><dd>{% if driver %}<a href="{{ path('driver_show', {id: driver.id}) }}">{{ driver.fullName }}</a>{% else %}<span class="muted">Libre</span>{% endif %}</dd>
+                <dt>Kilométrage</dt><dd>{{ vehicle.mileageKm is null ? '—' : vehicle.mileageKm|number_format(0, ',', ' ') ~ ' km' }}</dd>
+                {% if vehicle.outOfService %}
+                    <dt>Immobilisé</dt><dd>depuis le {{ vehicle.outOfServiceSince|date('d/m/Y à H:i') }} : {{ vehicle.outOfServiceReason }}</dd>
+                {% endif %}
+            </dl>
+            <form method="post" action="{{ path('vehicle_mileage', {id: vehicle.id}) }}" class="inline-form mileage-form">
+                <input type="hidden" name="_token" value="{{ csrf_token('vehicle-action') }}" data-controller="csrf-protection">
+                <label>Relevé du compteur <input type="number" name="kilometrage" min="{{ vehicle.mileageKm ?? 0 }}" required inputmode="numeric"> km</label>
+                <button class="btn btn--small" type="submit">Enregistrer</button>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>Disponibilité</h2>
+            {% if vehicle.outOfService %}
+                <p>Le véhicule est retiré du service : aucune course ne peut être affectée à son chauffeur.</p>
+                <form method="post" action="{{ path('vehicle_back_in_service', {id: vehicle.id}) }}" class="inline-form">
+                    <input type="hidden" name="_token" value="{{ csrf_token('vehicle-action') }}" data-controller="csrf-protection">
+                    <button class="btn btn--primary" type="submit">Remettre en service</button>
+                </form>
+            {% else %}
+                <p class="muted">Panne, accident, carrosserie : immobiliser le véhicule bloque l'affectation de son chauffeur.</p>
+                <form method="post" action="{{ path('vehicle_out_of_service', {id: vehicle.id}) }}" class="inline-form">
+                    <input type="hidden" name="_token" value="{{ csrf_token('vehicle-action') }}" data-controller="csrf-protection">
+                    <input type="text" name="motif" placeholder="Raison" required maxlength="255" aria-label="Raison de l'immobilisation">
+                    <button class="btn btn--danger" type="submit">Immobiliser</button>
+                </form>
+            {% endif %}
+            {% if ridesToReassign is not empty %}
+                <h3>Courses à venir avec ce véhicule</h3>
+                <ul class="plain-list">
+                    {% for ride in ridesToReassign %}
+                        <li><a href="{{ path('ride_show', {id: ride.id}) }}">{{ ride.reference }}</a> le {{ ride.pickupAt|date('d/m/Y à H:i') }}{% if vehicle.outOfService %} <span class="badge badge--danger">à réaffecter</span>{% endif %}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    </div>
+
+    <section class="card" id="entretiens">
+        <h2>Entretiens à venir</h2>
+        {% set pending = vehicle.pendingMaintenance %}
+        {% if pending is empty %}
+            <p class="empty">Aucune intervention planifiée.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Intervention</th><th>Échéance</th><th>Statut</th><th>Remarque</th><th>Marquer comme fait</th><th></th></tr></thead>
+                    <tbody>
+                        {% for item in pending %}
+                            <tr>
+                                <td>{{ item.type.label }}</td>
+                                <td>{{ item.describeDue }}</td>
+                                <td>{{ include('admin/vehicle/_maintenance_status.html.twig') }}</td>
+                                <td>{{ item.notes ?? '' }}</td>
+                                <td>
+                                    <form method="post" action="{{ path('vehicle_maintenance_complete', {id: item.id}) }}" class="inline-form maintenance-done">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('vehicle-action') }}" data-controller="csrf-protection">
+                                        <input type="date" name="date" value="{{ now|date('Y-m-d') }}" max="{{ now|date('Y-m-d') }}" required aria-label="Date">
+                                        <input type="number" name="kilometrage" placeholder="km" min="0" value="{{ vehicle.mileageKm }}" aria-label="Kilométrage">
+                                        <input type="text" name="cout" placeholder="Coût €" inputmode="decimal" aria-label="Coût en euros">
+                                        <button class="btn btn--small btn--primary" type="submit">Fait</button>
+                                    </form>
+                                </td>
+                                <td class="num">
+                                    <form method="post" action="{{ path('vehicle_maintenance_delete', {id: item.id}) }}" class="inline-form" data-turbo-confirm="Retirer cette intervention ?">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('vehicle-action') }}" data-controller="csrf-protection">
+                                        <button class="btn btn--small btn--ghost" type="submit">Retirer</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
+        <h3>Planifier une intervention</h3>
+        {{ form_start(maintenanceForm) }}
+            <div class="grid-2">
+                {{ form_row(maintenanceForm.type) }}
+                {{ form_row(maintenanceForm.notes) }}
+                {{ form_row(maintenanceForm.dueOn) }}
+                {{ form_row(maintenanceForm.dueKm) }}
+            </div>
+            {{ form_errors(maintenanceForm) }}
+            <div class="actions">
+                <button class="btn btn--primary" type="submit">Planifier</button>
+            </div>
+        {{ form_end(maintenanceForm) }}
+        <p class="muted">Une fois une révision, une vidange, les pneus ou le contrôle technique faits, l'échéance suivante est planifiée automatiquement. Un contrôle technique dépassé empêche toute affectation.</p>
+    </section>
+
+    {% set history = vehicle.maintenanceHistory %}
+    {% if history is not empty %}
+        <section class="card">
+            <h2>Historique d'entretien</h2>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Intervention</th><th>Fait le</th><th class="num">Kilométrage</th><th class="num">Coût</th></tr></thead>
+                    <tbody>
+                        {% for item in history %}
+                            <tr>
+                                <td>{{ item.type.label }}{% if item.notes %} <span class="muted">({{ item.notes }})</span>{% endif %}</td>
+                                <td>{{ item.doneOn|date('d/m/Y') }}</td>
+                                <td class="num">{{ item.doneKm is null ? '—' : item.doneKm|number_format(0, ',', ' ') ~ ' km' }}</td>
+                                <td class="num">{{ item.cost ? item.cost.format : '—' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}

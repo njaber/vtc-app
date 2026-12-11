@@ -11,6 +11,7 @@ enum RideStatus: string
     case InProgress = 'in_progress';
     case Completed = 'completed';
     case Cancelled = 'cancelled';
+    case NoShow = 'no_show';
 
     public function label(): string
     {
@@ -20,11 +21,12 @@ enum RideStatus: string
             self::InProgress => 'En cours',
             self::Completed => 'Terminée',
             self::Cancelled => 'Annulée',
+            self::NoShow => 'Client absent',
         };
     }
 
     public function isFinal(): bool
     {
-        return \in_array($this, [self::Completed, self::Cancelled], true);
+        return \in_array($this, [self::Completed, self::Cancelled, self::NoShow], true);
     }
 }

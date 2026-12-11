@@ -37,9 +37,13 @@ class DriverStatement
     #[ORM\Column(type: Types::SMALLINT)]
     private int $commissionRate;
 
-    /** @var list<array{reference: string, completedAt: string, route: string, grossCents: int, netCents: int, commissionCents: int, earningsCents: int}> */
+    /** @var list<array{reference: string, completedAt: string, route: string, grossCents: int, netCents: int, commissionCents: int, earningsCents: int, expensesCents?: int}> */
     #[ORM\Column(type: Types::JSON)]
     private array $lines;
+
+    /** @var list<array{reference: string, paidAt: string, amountCents: int}> */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $tips = [];
 
     #[ORM\Column]
     private int $grossCents;
@@ -53,6 +57,12 @@ class DriverStatement
     #[ORM\Column]
     private int $earningsCents;
 
+    #[ORM\Column(options: ['default' => 0])]
+    private int $expensesCents = 0;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $tipsCents = 0;
+
     #[ORM\Column]
     private \DateTimeImmutable $issuedAt;
 
@@ -61,8 +71,8 @@ class DriverStatement
         if ('01' !== $month->format('d')) {
             throw new \InvalidArgumentException('Un relevé porte sur un mois entier.');
         }
-        if (0 === $earnings->rideCount()) {
-            throw new \DomainException('Aucune course sur le mois : pas de relevé.');
+        if ($earnings->isEmpty()) {
+            throw new \DomainException('Aucune course ni pourboire sur le mois : pas de relevé.');
         }
 
         $this->number = $number;
@@ -80,8 +90,14 @@ class DriverStatement
                 'netCents' => $line->net->cents,
                 'commissionCents' => $line->commission->cents,
                 'earningsCents' => $line->earnings->cents,
+                'expensesCents' => $line->expenses->cents,
             ];
         }
+        foreach ($earnings->tips as $tip) {
+            $this->tips[] = ['reference' => $tip->reference, 'paidAt' => $tip->paidAt->format('Y-m-d H:i'), 'amountCents' => $tip->amount->cents];
+        }
+        $this->expensesCents = $earnings->expenses->cents;
+        $this->tipsCents = $earnings->tipsTotal->cents;
         $this->grossCents = $earnings->gross->cents;
         $this->netCents = $earnings->net->cents;
         $this->commissionCents = $earnings->commission->cents;
@@ -125,7 +141,7 @@ class DriverStatement
     }
 
     /**
-     * @return list<array{reference: string, completedAt: \DateTimeImmutable, route: string, gross: Money, net: Money, commission: Money, earnings: Money}>
+     * @return list<array{reference: string, completedAt: \DateTimeImmutable, route: string, gross: Money, net: Money, commission: Money, earnings: Money, expenses: Money}>
      */
     public function getLines(): array
     {
@@ -137,7 +153,35 @@ class DriverStatement
             'net' => Money::fromCents($line['netCents']),
             'commission' => Money::fromCents($line['commissionCents']),
             'earnings' => Money::fromCents($line['earningsCents']),
+            'expenses' => Money::fromCents($line['expensesCents'] ?? 0),
         ], $this->lines);
+    }
+
+    /**
+     * @return list<array{reference: string, paidAt: \DateTimeImmutable, amount: Money}>
+     */
+    public function getTips(): array
+    {
+        return array_map(static fn (array $tip) => [
+            'reference' => $tip['reference'],
+            'paidAt' => new \DateTimeImmutable($tip['paidAt']),
+            'amount' => Money::fromCents($tip['amountCents']),
+        ], $this->tips);
+    }
+
+    public function getExpenses(): Money
+    {
+        return Money::fromCents($this->expensesCents);
+    }
+
+    public function getTipsTotal(): Money
+    {
+        return Money::fromCents($this->tipsCents);
+    }
+
+    public function getTotalDue(): Money
+    {
+        return Money::fromCents($this->earningsCents + $this->expensesCents + $this->tipsCents);
     }
 
     public function getRideCount(): int

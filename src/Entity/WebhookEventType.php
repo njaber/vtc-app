@@ -11,6 +11,7 @@ enum WebhookEventType: string
     case RideStarted = 'ride.started';
     case RideCompleted = 'ride.completed';
     case RideCancelled = 'ride.cancelled';
+    case RideNoShow = 'ride.no_show';
     case InvoiceIssued = 'invoice.issued';
     case PaymentRecorded = 'payment.recorded';
     case Ping = 'ping';
@@ -38,6 +39,7 @@ enum WebhookEventType: string
             self::RideStarted => 'Course démarrée',
             self::RideCompleted => 'Course terminée',
             self::RideCancelled => 'Course annulée',
+            self::RideNoShow => 'Client absent',
             self::InvoiceIssued => 'Facture émise',
             self::PaymentRecorded => 'Paiement enregistré',
             self::Ping => 'Test',

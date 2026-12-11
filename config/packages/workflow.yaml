@@ -23,3 +23,6 @@ framework:
                 cancel:
                     from: [!php/enum App\Entity\RideStatus::Booked, !php/enum App\Entity\RideStatus::Assigned]
                     to: !php/enum App\Entity\RideStatus::Cancelled
+                no_show:
+                    from: !php/enum App\Entity\RideStatus::Assigned
+                    to: !php/enum App\Entity\RideStatus::NoShow
