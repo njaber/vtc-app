@@ -50,7 +50,7 @@
 
     <section class="card" id="api">
         <h2>Accès API</h2>
-        <p class="muted">Les jetons permettent à une application de réserver et de suivre vos courses en votre nom. <a href="{{ path('app.swagger_ui') }}">Documentation de l'API</a></p>
+        <p class="muted">Les jetons permettent à une application de réserver et de suivre vos courses en votre nom. <a href="{{ path('app.swagger_ui') }}">Documentation de l'API</a> · <a href="{{ path('account_webhook_index') }}">Webhooks</a></p>
 
         {% for token in app.flashes('api_token') %}
             <div class="notice notice--token">

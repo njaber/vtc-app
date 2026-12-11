@@ -311,7 +311,7 @@ final readonly class LoadDemoDataCommand
     private function purge(): void
     {
         $connection = $this->entityManager->getConnection();
-        $connection->executeStatement('TRUNCATE api_token, driver_document, driver_unavailability, quote, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
+        $connection->executeStatement('TRUNCATE audit_log, webhook_delivery, webhook_endpoint, api_token, driver_document, driver_unavailability, quote, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
         $this->entityManager->clear();
     }
 
@@ -369,6 +369,7 @@ final readonly class LoadDemoDataCommand
         $customer->setEmail($email);
         $customer->setPhone($phone);
         $customer->setCompany($company);
+        $customer->setSmsNotifications(null === $company);
         $this->entityManager->persist($customer);
 
         return $customer;

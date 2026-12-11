@@ -35,12 +35,21 @@ security:
             remember_me:
                 secret: '%kernel.secret%'
                 lifetime: 604800
+            two_factor:
+                auth_form_path: 2fa_login
+                check_path: 2fa_login_check
+                default_target_path: app_after_login
+                enable_csrf: true
+                csrf_token_id: two_factor
 
     access_control:
+        - { path: ^/deconnexion, roles: PUBLIC_ACCESS }
+        - { path: ^/connexion/verification, roles: IS_AUTHENTICATED_2FA_IN_PROGRESS }
         - { path: ^/admin, roles: ROLE_ADMIN }
         - { path: ^/chauffeur, roles: ROLE_DRIVER }
         - { path: ^/mon-compte, roles: ROLE_CUSTOMER }
         - { path: ^/connexion/suite, roles: IS_AUTHENTICATED }
+        - { path: ^/securite, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/v1, roles: IS_AUTHENTICATED }
 
 when@test:

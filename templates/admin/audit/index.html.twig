@@ -1,0 +1,33 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Journal d'audit{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Journal d'audit</h1>
+        <form method="get" class="search">
+            {% if currentCategory %}<input type="hidden" name="categorie" value="{{ currentCategory.value }}">{% endif %}
+            <input type="search" name="q" value="{{ q }}" placeholder="Rechercher (référence, e-mail…)" aria-label="Rechercher">
+        </form>
+    </header>
+
+    <nav class="tabs" aria-label="Filtrer par catégorie">
+        <a href="{{ path('audit_log_index', {q: q}) }}" class="{{ currentCategory is null ? 'is-active' }}">Tout</a>
+        {% for category in categories %}
+            <a href="{{ path('audit_log_index', {categorie: category.value, q: q}) }}" class="{{ currentCategory == category ? 'is-active' }}">{{ category.label }}</a>
+        {% endfor %}
+    </nav>
+
+    <div class="card">
+        {% if entries is empty %}
+            <p class="empty">Aucun événement.</p>
+        {% else %}
+            {{ include('admin/audit/_entries.html.twig', {entries: entries, with_ip: true}) }}
+        {% endif %}
+        <nav class="pager">
+            {% if page > 1 %}<a class="btn" href="{{ path('audit_log_index', {categorie: currentCategory ? currentCategory.value : null, q: q, page: page - 1}) }}">← Plus récents</a>{% endif %}
+            {% if hasNext %}<a class="btn" href="{{ path('audit_log_index', {categorie: currentCategory ? currentCategory.value : null, q: q, page: page + 1}) }}">Plus anciens →</a>{% endif %}
+        </nav>
+    </div>
+    <p class="muted">Les événements sont conservés un an.</p>
+{% endblock %}

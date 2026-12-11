@@ -1,0 +1,50 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block title %}Sécurité du compte{% endblock %}
+
+{% macro code_form(action, label, button_class, confirm) %}
+    <form method="post" action="{{ action }}" class="inline-form"{% if confirm %} data-turbo-confirm="{{ confirm }}"{% endif %}>
+        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code à 6 chiffres" maxlength="8" required aria-label="Code de l'application">
+        <input type="hidden" name="_token" data-controller="csrf-protection" value="{{ csrf_token('two-factor-settings') }}">
+        <button class="{{ button_class }}" type="submit">{{ label }}</button>
+    </form>
+{% endmacro %}
+
+{% block content %}
+    <div class="page-header">
+        <h1>Sécurité du compte</h1>
+        <a class="btn" href="{{ path('app_after_login') }}">Retour</a>
+    </div>
+
+    {% for codes in app.flashes('backup_codes') %}
+        <section class="card card--highlight">
+            <h2>Vos codes de secours</h2>
+            <p>Chaque code ne sert qu'une fois, si vous n'avez plus accès à votre application. Conservez-les en lieu sûr : ils ne seront plus affichés.</p>
+            <ul class="backup-codes">
+                {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
+            </ul>
+        </section>
+    {% endfor %}
+
+    <section class="card">
+        <h2>Double authentification</h2>
+        {% if user.totpAuthenticationEnabled %}
+            <p><span class="badge badge--success">Activée</span> depuis le {{ user.twoFactorEnabledAt|date('d/m/Y') }}. Codes de secours restants : <strong>{{ user.countBackupCodes }}</strong>.</p>
+            <h3>Nouveaux codes de secours</h3>
+            <p class="muted">Les anciens codes ne fonctionneront plus.</p>
+            {{ _self.code_form(path('app_two_factor_backup_codes'), 'Générer', 'btn', false) }}
+            <h3>Désactiver</h3>
+            {{ _self.code_form(path('app_two_factor_disable'), 'Désactiver', 'btn btn--danger', 'Désactiver la double authentification ?') }}
+        {% else %}
+            <p>À chaque connexion, un code à usage unique vous sera demandé en plus du mot de passe.</p>
+            <ol class="steps">
+                <li>Scannez ce QR code avec une application d'authentification (Google Authenticator, FreeOTP, 1Password…).
+                    <div class="qr"><img src="{{ qr_code }}" width="200" height="200" alt="QR code de configuration"></div>
+                    <p class="muted">Ou saisissez la clé : <code>{{ secret }}</code></p>
+                </li>
+                <li>Saisissez le code affiché pour confirmer.</li>
+            </ol>
+            {{ _self.code_form(path('app_two_factor_enable'), 'Activer', 'btn btn--primary', false) }}
+        {% endif %}
+    </section>
+{% endblock %}

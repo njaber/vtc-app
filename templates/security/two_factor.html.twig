@@ -1,0 +1,27 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block title %}Vérification en deux étapes{% endblock %}
+
+{% block content %}
+    <div class="auth">
+        <form method="post" action="{{ checkPathUrl ? checkPathUrl : path(checkPathRoute) }}" class="card auth__card" data-turbo="false">
+            <h1 class="auth__title">Vérification en deux étapes</h1>
+            <p class="muted">Saisissez le code à 6 chiffres affiché par votre application d'authentification, ou l'un de vos codes de secours.</p>
+
+            {% if authenticationError %}
+                <div class="flash flash--error">Code invalide ou déjà utilisé.</div>
+            {% endif %}
+
+            <div class="field">
+                <label for="_auth_code">Code</label>
+                <input id="_auth_code" type="text" name="{{ authCodeParameterName }}" autocomplete="one-time-code" inputmode="numeric" maxlength="12" required autofocus>
+            </div>
+            {% if isCsrfProtectionEnabled %}
+                <input type="hidden" name="{{ csrfParameterName }}" data-controller="csrf-protection" value="{{ csrf_token(csrfTokenId) }}">
+            {% endif %}
+
+            <button class="btn btn--primary btn--block" type="submit">Valider</button>
+            <p class="auth__alt"><a href="{{ logoutPath }}" data-turbo="false">Annuler et se déconnecter</a></p>
+        </form>
+    </div>
+{% endblock %}

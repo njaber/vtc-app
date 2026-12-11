@@ -1,0 +1,46 @@
+{% extends layout %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}Webhooks{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Webhooks</h1>
+    </header>
+
+    <section class="card">
+        <p class="muted">Un webhook prévient votre application à chaque événement : requête <code>POST</code> en JSON, signée selon la spécification Standard Webhooks (en-têtes <code>Webhook-Id</code>, <code>Webhook-Timestamp</code>, <code>Webhook-Signature</code> = <code>v1,</code> + HMAC-SHA256 en base64 de <code>id.timestamp.corps</code>). Un échec est retenté 4 fois (1 min, 5 min, 30 min, 2 h) ; après {{ constant('App\\Entity\\WebhookEndpoint::MAX_CONSECUTIVE_FAILURES') }} livraisons en échec d'affilée, le webhook est désactivé.</p>
+
+        {% if endpoints is empty %}
+            <p class="empty">Aucun webhook.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Adresse</th>{% if show_owner %}<th>Compte</th>{% endif %}<th>Événements</th><th>État</th><th>Dernier succès</th></tr></thead>
+                    <tbody>
+                        {% for endpoint in endpoints %}
+                            <tr>
+                                <td><a href="{{ path(prefix ~ '_show', {id: endpoint.id}) }}" class="mono">{{ endpoint.url }}</a>{% if endpoint.description %}<br><span class="muted">{{ endpoint.description }}</span>{% endif %}</td>
+                                {% if show_owner %}<td>{{ endpoint.owner.email }}</td>{% endif %}
+                                <td>{{ endpoint.events|map(e => e.label)|join(', ') }}</td>
+                                <td>{% if endpoint.active %}<span class="badge badge--success">Actif</span>{% else %}<span class="badge badge--danger">Désactivé</span>{% endif %}</td>
+                                <td class="nowrap">{{ endpoint.lastSuccessAt ? endpoint.lastSuccessAt|date('d/m/Y H:i') : '—' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>Nouveau webhook</h2>
+        {{ form_start(form) }}
+            {{ form_errors(form) }}
+            {{ form_row(form.url) }}
+            {{ form_row(form.description) }}
+            {{ form_row(form.events, {attr: {class: 'checkbox-grid'}}) }}
+            <button class="btn btn--primary" type="submit">Créer</button>
+        {{ form_end(form) }}
+    </section>
+{% endblock %}

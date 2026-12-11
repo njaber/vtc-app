@@ -68,6 +68,19 @@
             "bin/phpunit"
         ]
     },
+    "scheb/2fa-bundle": {
+        "version": "8.9",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "6.0",
+            "ref": "1e6f68089146853a790b5da9946fc5974f6fcd49"
+        },
+        "files": [
+            "config/packages/scheb_2fa.yaml",
+            "config/routes/scheb_2fa.yaml"
+        ]
+    },
     "stripe/stripe-php": {
         "version": "v23.1.0"
     },
@@ -109,6 +122,15 @@
         "files": [
             "config/packages/debug.yaml"
         ]
+    },
+    "symfony/fake-sms-notifier": {
+        "version": "7.4",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "5.3",
+            "ref": "8d38ccf27c937259e93a07b889d21a35d2f1cae0"
+        }
     },
     "symfony/flex": {
         "version": "2.12",

@@ -104,6 +104,14 @@
             {% if ride.cancelledAt %}<li>Annulée le {{ ride.cancelledAt|date('d/m/Y à H:i') }}</li>{% endif %}
         </ul>
     </section>
+
+    {% set history = audit_history('ride', ride.id) %}
+    {% if history is not empty %}
+        <section class="card" id="historique">
+            <h2>Historique</h2>
+            {{ include('admin/audit/_entries.html.twig', {entries: history}) }}
+        </section>
+    {% endif %}
 {% endblock %}
 
 {% block realtime %}{{ turbo_stream_from(constant('App\\Realtime\\RideTopics::ALL'), private: true) }}{% endblock %}

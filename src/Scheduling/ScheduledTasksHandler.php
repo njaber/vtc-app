@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
+use App\Audit\AuditTrail;
 use App\Billing\InvoiceReminders;
 use App\Billing\MonthlyInvoicing;
 use App\Booking\RecurringRides;
@@ -13,11 +14,14 @@ use App\Payroll\DriverStatements;
 use App\Quoting\QuoteResponses;
 use App\Rating\RatingRequests;
 use App\Repository\ApiTokenRepository;
+use App\Repository\AuditLogRepository;
+use App\Repository\WebhookDeliveryRepository;
 use App\Scheduling\Message\ExpireQuotes;
 use App\Scheduling\Message\GenerateRecurringRides;
 use App\Scheduling\Message\IssueDriverStatements;
 use App\Scheduling\Message\IssueMonthlyInvoices;
 use App\Scheduling\Message\PurgeExpiredApiTokens;
+use App\Scheduling\Message\PurgeHistory;
 use App\Scheduling\Message\SendDocumentExpiryAlerts;
 use App\Scheduling\Message\SendInvoiceReminders;
 use App\Scheduling\Message\SendRatingRequests;
@@ -38,6 +42,8 @@ final readonly class ScheduledTasksHandler
         private DriverDocuments $driverDocuments,
         private QuoteResponses $quotes,
         private ApiTokenRepository $apiTokens,
+        private AuditLogRepository $auditLogs,
+        private WebhookDeliveryRepository $webhookDeliveries,
         private ClockInterface $clock,
         private LoggerInterface $logger,
     ) {
@@ -90,6 +96,16 @@ final readonly class ScheduledTasksHandler
     public function expireQuotes(ExpireQuotes $message): void
     {
         $this->logger->info('{count} devis expiré(s).', ['count' => $this->quotes->expireDue()]);
+    }
+
+    #[AsMessageHandler]
+    public function purgeHistory(PurgeHistory $message): void
+    {
+        $now = $this->clock->now();
+        $this->logger->info('{audit} entrée(s) du journal et {webhooks} livraison(s) de webhook supprimée(s).', [
+            'audit' => $this->auditLogs->deleteBefore($now->modify(AuditTrail::RETENTION)),
+            'webhooks' => $this->webhookDeliveries->deleteBefore($now->modify(WebhookDeliveryRepository::RETENTION)),
+        ]);
     }
 
     #[AsMessageHandler]

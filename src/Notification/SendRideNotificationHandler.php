@@ -14,6 +14,7 @@ final readonly class SendRideNotificationHandler
     public function __construct(
         private RideRepository $rides,
         private Mailer $mailer,
+        private SmsSender $sms,
     ) {
     }
 
@@ -23,6 +24,7 @@ final readonly class SendRideNotificationHandler
 
         if (null !== $ride) {
             $this->mailer->sendRideNotification($ride, $message->type);
+            $this->sms->sendRideNotification($ride, $message->type);
         }
     }
 }
