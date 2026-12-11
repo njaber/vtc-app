@@ -43,6 +43,15 @@ final class AccountingTest extends TestCase
         self::assertSame(['', '22,87', '2,29'], array_column($lines, 6));
     }
 
+    public function testDisbursementsGoToTheirOwnAccountOutsideVat(): void
+    {
+        $lines = AccountingExports::journalLines('F-2026-00002', new \DateTimeImmutable('2026-11-18'), 'Claire Martin', Money::fromCents(4960), 10, Money::fromCents(560));
+
+        self::assertSame(['411000', '706000', '445710', '467000'], array_column($lines, 3));
+        self::assertSame(['49,60', '', '', ''], array_column($lines, 5));
+        self::assertSame(['', '40,00', '4,00', '5,60'], array_column($lines, 6));
+    }
+
     public function testCreditNoteLinesReverseTheInvoice(): void
     {
         $lines = AccountingExports::journalLines('A-2026-00001', new \DateTimeImmutable('2026-12-28'), 'Claire Martin', Money::fromCents(2516), 10, creditNote: true);

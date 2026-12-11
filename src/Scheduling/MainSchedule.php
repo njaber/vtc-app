@@ -12,6 +12,7 @@ use App\Scheduling\Message\PurgeExpiredApiTokens;
 use App\Scheduling\Message\PurgeHistory;
 use App\Scheduling\Message\SendDocumentExpiryAlerts;
 use App\Scheduling\Message\SendInvoiceReminders;
+use App\Scheduling\Message\SendMaintenanceAlerts;
 use App\Scheduling\Message\SendRatingRequests;
 use App\Scheduling\Message\SendRideReminders;
 use Symfony\Component\Lock\LockFactory;
@@ -44,6 +45,7 @@ final readonly class MainSchedule implements ScheduleProviderInterface
                 RecurringMessage::every('1 day', new PurgeExpiredApiTokens(), from: '03:30'),
                 RecurringMessage::every('1 hour', new ExpireQuotes(), from: '00:10'),
                 RecurringMessage::every('1 day', new PurgeHistory(), from: '03:45'),
+                RecurringMessage::every('1 day', new SendMaintenanceAlerts(), from: '08:15'),
             )
             ->stateful($this->cache)
             ->processOnlyLastMissedRun(true)

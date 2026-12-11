@@ -13,6 +13,7 @@ use App\Booking\Event\RideCancelled;
 use App\Booking\Event\RideReminderDue;
 use App\Compliance\Event\DriverDocumentExpiring;
 use App\Entity\Ride;
+use App\Fleet\Event\MaintenanceDue;
 use App\Notification\Message\AccountEmailType;
 use App\Notification\Message\RideNotificationType;
 use App\Notification\Message\SendAccountEmail;
@@ -20,6 +21,7 @@ use App\Notification\Message\SendCreditNote;
 use App\Notification\Message\SendDriverDocumentAlert;
 use App\Notification\Message\SendDriverStatement;
 use App\Notification\Message\SendInvoice;
+use App\Notification\Message\SendMaintenanceAlert;
 use App\Notification\Message\SendQuote;
 use App\Notification\Message\SendRideNotification;
 use App\Payroll\Event\DriverStatementIssued;
@@ -80,6 +82,12 @@ final readonly class QueueNotifications
     public function onDriverDocumentExpiring(DriverDocumentExpiring $event): void
     {
         $this->bus->dispatch(new SendDriverDocumentAlert((int) $event->document->getId()));
+    }
+
+    #[AsEventListener]
+    public function onMaintenanceDue(MaintenanceDue $event): void
+    {
+        $this->bus->dispatch(new SendMaintenanceAlert((int) $event->item->getId()));
     }
 
     #[AsEventListener]

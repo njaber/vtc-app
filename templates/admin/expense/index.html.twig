@@ -1,0 +1,36 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Frais à valider{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Frais à valider</h1>
+    </header>
+
+    <p class="muted">Péages et stationnements déclarés par les chauffeurs. Une course n'est facturée qu'une fois tous ses frais examinés ; les frais validés sont refacturés au client en débours, hors TVA, et remboursés au chauffeur sur son relevé.</p>
+
+    <div class="card">
+        {% if expenses is empty %}
+            <p class="empty">Aucun frais en attente.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Course</th><th>Chauffeur</th><th>Frais</th><th>Déclaré le</th><th>Justificatif</th><th class="num">Montant</th><th></th></tr></thead>
+                    <tbody>
+                        {% for expense in expenses %}
+                            <tr>
+                                <td><a href="{{ path('ride_show', {id: expense.ride.id}) }}#frais">{{ expense.ride.reference }}</a></td>
+                                <td>{{ expense.ride.driver ? expense.ride.driver.fullName : '—' }}</td>
+                                <td>{{ expense.label }}</td>
+                                <td class="nowrap">{{ expense.declaredAt|date('d/m/Y H:i') }}</td>
+                                <td>{% if expense.receipt %}<a href="{{ path('expense_receipt', {id: expense.id}) }}" data-turbo="false">Voir</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+                                <td class="num nowrap">{{ expense.amount.format }}</td>
+                                <td class="num">{{ include('admin/expense/_review.html.twig', {expense: expense, from: 'index'}) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

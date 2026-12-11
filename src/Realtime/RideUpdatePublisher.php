@@ -8,6 +8,7 @@ use App\Booking\Event\RideAssigned;
 use App\Booking\Event\RideBooked;
 use App\Booking\Event\RideCancelled;
 use App\Booking\Event\RideCompleted;
+use App\Booking\Event\RideMarkedNoShow;
 use App\Booking\Event\RideStarted;
 use App\Rating\Event\RideRated;
 use Psr\Log\LoggerInterface;
@@ -37,8 +38,9 @@ final class RideUpdatePublisher implements ResetInterface
     #[AsEventListener(RideStarted::class)]
     #[AsEventListener(RideCompleted::class)]
     #[AsEventListener(RideCancelled::class)]
+    #[AsEventListener(RideMarkedNoShow::class)]
     #[AsEventListener(RideRated::class)]
-    public function onRideChanged(RideBooked|RideAssigned|RideStarted|RideCompleted|RideCancelled|RideRated $event): void
+    public function onRideChanged(RideBooked|RideAssigned|RideStarted|RideCompleted|RideCancelled|RideMarkedNoShow|RideRated $event): void
     {
         foreach (RideTopics::concerning($event->ride) as $topic) {
             $this->pendingTopics[$topic] = true;

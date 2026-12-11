@@ -29,7 +29,7 @@ final class DriverRanking
             if ($candidate->driver->getVehicle()?->getCategory() !== $ride->getVehicleCategory() || !$candidate->driver->isActive()) {
                 continue;
             }
-            if ([] !== $candidate->driver->documentIssuesOn($ride->getPickupAt())) {
+            if ([] !== $candidate->driver->documentIssuesOn($ride->getPickupAt()) || [] !== $candidate->driver->getVehicle()->serviceIssuesOn($ride->getPickupAt())) {
                 continue;
             }
             $slotEnd = $ride->getPickupAt()->add(new \DateInterval(RideWorkflow::DRIVER_MARGIN));

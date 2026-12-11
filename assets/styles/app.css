@@ -319,3 +319,21 @@ form ul { list-style: none; padding: 0; margin: .3rem 0 0; color: var(--danger);
 .qr { margin: .75rem 0; }
 .qr img { background: #fff; padding: .5rem; border: 1px solid var(--border, #e5e7eb); border-radius: .5rem; }
 .steps li { margin-bottom: .75rem; }
+
+.badge--no_show { background: #fee2e2; color: #991b1b; }
+.badge--expense-pending { background: #fef3c7; color: #92400e; }
+.badge--expense-approved { background: #dcfce7; color: #166534; }
+.badge--expense-rejected { background: #f3f4f6; color: #4b5563; }
+.badge--maintenance-planned { background: #dbeafe; color: #1e40af; }
+.badge--maintenance-due_soon { background: #fef3c7; color: #92400e; }
+.badge--maintenance-overdue { background: #fee2e2; color: #991b1b; }
+.badge--maintenance-done { background: #dcfce7; color: #166534; }
+.badge--audit-fleet { background: #e0f2fe; color: #075985; }
+.expense-review { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+.expense-review input[type="text"] { width: 11rem; }
+.tip-choices { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.tip-custom input { width: 5rem; }
+.maintenance-done { display: flex; flex-wrap: wrap; gap: .35rem; }
+.maintenance-done input { width: 7.5rem; }
+.mileage-form input { width: 8rem; }
+.nav__count { display: inline-block; min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: #f59e0b; color: #111827; font-size: .75rem; font-weight: 600; text-align: center; }

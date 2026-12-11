@@ -42,7 +42,7 @@
     </div>
 
     <table class="lines">
-        <thead><tr><th>Course</th><th>Terminée le</th><th>Trajet</th><th class="right">TTC</th><th class="right">HT</th><th class="right">Commission</th><th class="right">Part chauffeur</th></tr></thead>
+        <thead><tr><th>Course</th><th>Terminée le</th><th>Trajet</th><th class="right">TTC</th><th class="right">HT</th><th class="right">Commission</th><th class="right">Part chauffeur</th><th class="right">Frais remboursés</th></tr></thead>
         <tbody>
             {% for line in statement.lines %}
                 <tr>
@@ -53,18 +53,33 @@
                     <td class="right">{{ line.net.format }}</td>
                     <td class="right">−{{ line.commission.format }}</td>
                     <td class="right">{{ line.earnings.format }}</td>
+                    <td class="right">{{ line.expenses.cents > 0 ? line.expenses.format : '' }}</td>
                 </tr>
             {% endfor %}
         </tbody>
     </table>
 
+    {% if statement.tips is not empty %}
+        <table class="lines" style="margin-top: 18px">
+            <thead><tr><th>Pourboire pour la course</th><th>Reçu le</th><th class="right">Montant</th></tr></thead>
+            <tbody>
+                {% for tip in statement.tips %}
+                    <tr><td>{{ tip.reference }}</td><td>{{ tip.paidAt|date('d/m H:i') }}</td><td class="right">{{ tip.amount.format }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
     <table class="totals">
         <tr><td class="muted">{{ statement.rideCount }} course{{ statement.rideCount > 1 ? 's' }}, encaissé TTC</td><td class="right">{{ statement.gross.format }}</td></tr>
         <tr><td class="muted">Chiffre d'affaires HT</td><td class="right">{{ statement.net.format }}</td></tr>
         <tr><td class="muted">Commission de la plateforme ({{ statement.commissionRate }} % du HT)</td><td class="right">−{{ statement.commission.format }}</td></tr>
-        <tr class="grand"><td>Part chauffeur</td><td class="right">{{ statement.earnings.format }}</td></tr>
+        <tr><td>Part chauffeur</td><td class="right">{{ statement.earnings.format }}</td></tr>
+        {% if statement.expenses.cents > 0 %}<tr><td class="muted">Frais avancés remboursés</td><td class="right">{{ statement.expenses.format }}</td></tr>{% endif %}
+        {% if statement.tipsTotal.cents > 0 %}<tr><td class="muted">Pourboires (sans commission)</td><td class="right">{{ statement.tipsTotal.format }}</td></tr>{% endif %}
+        <tr class="grand"><td>Total à verser</td><td class="right">{{ statement.totalDue.format }}</td></tr>
     </table>
 
-    <p class="terms">La part chauffeur est calculée sur le prix hors taxes de chaque course terminée dans le mois, après déduction de la commission de la plateforme. Les courses dont la facture a été annulée par un avoir ne sont pas reprises.</p>
+    <p class="terms">La part chauffeur est calculée sur le prix hors taxes de chaque course terminée dans le mois, après déduction de la commission de la plateforme. Les frais d'annulation tardive et d'absence du client sont traités comme des courses. Les péages et stationnements validés sont remboursés à l'euro près, et les pourboires reçus dans le mois reversés sans commission. Les courses dont la facture a été annulée par un avoir ne sont pas reprises.</p>
 </body>
 </html>

@@ -106,10 +106,11 @@ final class CustomerAccountTest extends AppWebTestCase
     public function testCustomerCancelsOwnRide(): void
     {
         $customer = $this->createCustomer();
-        $ride = $this->bookRide($customer);
+        $ride = $this->bookRide($customer, '+3 days');
         $this->logIn(User::forCustomer($customer));
 
         $this->client->request('GET', '/mon-compte/courses/'.$ride->getId());
+        self::assertSelectorNotExists('.notice');
         $this->client->submitForm('Annuler la course');
 
         self::assertEmailCount(1);

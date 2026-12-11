@@ -125,7 +125,7 @@ final class CreditNoteTest extends AppWebTestCase
         self::assertCount(3, $lines);
         self::assertStringEndsWith(';26,60;0,00;'.$creditNote->getNumber(), $lines[1]);
         self::assertStringStartsWith($creditNote->getNumber().';', $lines[2]);
-        self::assertStringEndsWith(';-24,18;-2,42;-26,60;;;'.$invoice->getNumber(), $lines[2]);
+        self::assertStringEndsWith(';-24,18;-2,42;0,00;-26,60;;;'.$invoice->getNumber(), $lines[2]);
 
         $this->client->request('GET', \sprintf('/admin/exports/paiements.csv?du=%s&au=%s', $today, $today));
         $lines = explode("\n", trim($this->streamedContent()));

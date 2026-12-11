@@ -13,8 +13,19 @@
             {% if workflow_can(ride, 'complete') %}
                 {{ ui.complete_form(path('ride_complete', {id: ride.id}), 'Terminer et facturer') }}
             {% endif %}
+            {% if can_mark_no_show(ride) %}
+                {{ ui.post_button(path('ride_no_show', {id: ride.id}), 'Client absent', 'ride-action', 'btn btn--danger', 'Déclarer le client absent ? Les frais d\'absence lui seront facturés.') }}
+            {% endif %}
             {% if workflow_can(ride, 'cancel') %}
-                {{ ui.post_button(path('ride_cancel', {id: ride.id}), 'Annuler la course', 'ride-action', 'btn btn--danger', 'Annuler cette course ?') }}
+                {% set lateFee = late_cancellation_fee(ride) %}
+                {{ ui.post_button(path('ride_cancel', {id: ride.id}), lateFee.cents > 0 ? 'Annuler sans frais' : 'Annuler la course', 'ride-action', 'btn btn--danger', 'Annuler cette course ?') }}
+                {% if lateFee.cents > 0 %}
+                    <form method="post" action="{{ path('ride_cancel', {id: ride.id}) }}" class="inline-form" data-turbo-confirm="Annuler cette course et facturer {{ lateFee.format }} au client ?">
+                        <input type="hidden" name="_token" value="{{ csrf_token('ride-action') }}" data-controller="csrf-protection">
+                        <input type="hidden" name="frais" value="1">
+                        <button type="submit" class="btn btn--danger">Annuler avec frais ({{ lateFee.format }})</button>
+                    </form>
+                {% endif %}
             {% endif %}
             {% if ride.invoice %}
                 <a class="btn" href="{{ path('invoice_show', {id: ride.invoice.id}) }}">Facture {{ ride.invoice.number }}</a>
@@ -39,6 +50,9 @@
                 {% if ride.series %}<dt>Trajet régulier</dt><dd>{{ ride.series.describeSchedule }}</dd>{% endif %}
                 {% if ride.waitingTime %}<dt>Attente</dt><dd>{{ ride.waitingTime.label }}{% if ride.waitingTime.charge.cents > 0 %} : {{ ride.waitingTime.charge.format }}{% endif %}</dd>{% endif %}
                 {% if ride.timeSurcharge %}<dt>Majoration</dt><dd>{{ ride.timeSurcharge.label }}</dd>{% endif %}
+                {% if ride.chargedWithoutService %}<dt>{{ ride.feeLabel }}</dt><dd><strong>{{ ride.cancellationFee.format }}</strong> facturés</dd>{% endif %}
+                {% set tip = ride_tip(ride) %}
+                {% if tip %}<dt>Pourboire</dt><dd>{{ tip.amount.format }} <span class="muted">le {{ tip.paidAt|date('d/m/Y') }}</span></dd>{% endif %}
                 {% if ride.discount.cents > 0 %}<dt>Remise</dt><dd><a href="{{ path('promo_code_edit', {id: ride.promoCode.id}) }}">{{ ride.promoCode.code }}</a> : −{{ ride.discount.format }} <span class="muted">(prix catalogue {{ ride.listPrice.format }})</span></dd>{% endif %}
                 {% if ride.notes %}<dt>Remarques</dt><dd>{{ ride.notes|nl2br }}</dd>{% endif %}
             </dl>
@@ -95,13 +109,20 @@
         </section>
     {% endif %}
 
+    {% if ride.expenses is not empty %}
+        <section class="card" id="frais">
+            <h2>Frais annexes</h2>
+            {{ include('expense/_list.html.twig', {ride: ride, receipt_route: 'expense_receipt', review: true}) }}
+        </section>
+    {% endif %}
+
     <section class="card">
         <h2>Historique</h2>
         <ul class="timeline">
             <li>Réservée le {{ ride.bookedAt|date('d/m/Y à H:i') }}</li>
             {% if ride.startedAt %}<li>Démarrée le {{ ride.startedAt|date('d/m/Y à H:i') }}</li>{% endif %}
             {% if ride.completedAt %}<li>Terminée le {{ ride.completedAt|date('d/m/Y à H:i') }}</li>{% endif %}
-            {% if ride.cancelledAt %}<li>Annulée le {{ ride.cancelledAt|date('d/m/Y à H:i') }}</li>{% endif %}
+            {% if ride.cancelledAt %}<li>{{ ride.status.value == 'no_show' ? 'Client déclaré absent' : 'Annulée' }} le {{ ride.cancelledAt|date('d/m/Y à H:i') }}</li>{% endif %}
         </ul>
     </section>
 

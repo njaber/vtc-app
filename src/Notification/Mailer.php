@@ -7,10 +7,13 @@ namespace App\Notification;
 use App\Billing\Company;
 use App\Billing\InvoicePdf;
 use App\Entity\CreditNote;
+use App\Entity\Driver;
 use App\Entity\DriverDocument;
 use App\Entity\DriverDocumentStatus;
 use App\Entity\DriverStatement;
 use App\Entity\Invoice;
+use App\Entity\MaintenanceItem;
+use App\Entity\MaintenanceStatus;
 use App\Entity\Quote;
 use App\Entity\Ride;
 use App\Entity\User;
@@ -72,6 +75,20 @@ final readonly class Mailer
             'email/driver_document_expiring.html.twig',
             ['document' => $document, 'expired' => $expired],
             cc: new Address($this->company->email, $this->company->name),
+        );
+    }
+
+    public function sendMaintenanceAlert(MaintenanceItem $item, ?Driver $driver, \DateTimeImmutable $now): void
+    {
+        $vehicle = $item->getVehicle();
+        $overdue = MaintenanceStatus::Overdue === $item->statusOn($now);
+
+        $this->send(
+            new Address($this->company->email, $this->company->name),
+            \sprintf('%s %s : %s %s', $vehicle->getModel(), $vehicle->getLicensePlate(), mb_lcfirst($item->getType()->label()), $overdue ? 'en retard' : 'à prévoir'),
+            'email/maintenance_due.html.twig',
+            ['item' => $item, 'vehicle' => $vehicle, 'driver' => $driver, 'overdue' => $overdue],
+            cc: null === $driver?->getEmail() ? null : new Address($driver->getEmail(), $driver->getFullName()),
         );
     }
 

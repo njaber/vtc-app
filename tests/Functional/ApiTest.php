@@ -177,6 +177,7 @@ final class ApiTest extends AppWebTestCase
         $this->api('POST', '/api/v1/courses/'.$ride->getId().'/annulation', $user);
         self::assertResponseIsSuccessful();
         self::assertSame('cancelled', $this->value('[status]'));
+        self::assertSame(1330, $this->value('[cancellationFee][cents]'), 'Annulée moins de 24 h avant : frais d\'annulation tardive.');
         self::assertSame(RideStatus::Cancelled, $this->findOne(Ride::class, ['id' => $ride->getId()])->getStatus());
 
         $this->api('POST', '/api/v1/courses/'.$ride->getId().'/annulation', $user);

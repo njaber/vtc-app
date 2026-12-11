@@ -1,0 +1,31 @@
+{# variables : ride, receipt_route, review (bool) #}
+{% if ride.expenses is empty %}
+    <p class="empty">Aucun frais déclaré.</p>
+{% else %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Frais</th><th>Déclaré le</th><th>Justificatif</th><th>Statut</th><th class="num">Montant</th>{% if review %}<th></th>{% endif %}</tr></thead>
+            <tbody>
+                {% for expense in ride.expenses %}
+                    <tr>
+                        <td>{{ expense.label }}</td>
+                        <td class="nowrap">{{ expense.declaredAt|date('d/m/Y H:i') }}</td>
+                        <td>{% if expense.receipt %}<a href="{{ path(receipt_route, {id: expense.id}) }}" data-turbo="false">Voir</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+                        <td>
+                            <span class="badge badge--expense-{{ expense.status.value }}">{{ expense.status.label }}</span>
+                            {% if expense.rejectionReason %}<br><span class="muted">{{ expense.rejectionReason }}</span>{% endif %}
+                        </td>
+                        <td class="num nowrap">{{ expense.amount.format }}</td>
+                        {% if review %}
+                            <td class="num">
+                                {% if expense.pending %}
+                                    {{ include('admin/expense/_review.html.twig', {expense: expense, from: 'ride'}) }}
+                                {% endif %}
+                            </td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}

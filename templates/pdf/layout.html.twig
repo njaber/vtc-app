@@ -55,6 +55,7 @@
     <table class="totals">
         <tr><td class="muted">Total HT</td><td class="right">{{ block('sign') }}{{ document.totalExcludingTax.format }}</td></tr>
         <tr><td class="muted">TVA {{ document.vatRate }} %</td><td class="right">{{ block('sign') }}{{ document.vatAmount.format }}</td></tr>
+        {% if document.disbursements is defined and document.disbursements.cents > 0 %}<tr><td class="muted">Débours (hors TVA)</td><td class="right">{{ block('sign') }}{{ document.disbursements.format }}</td></tr>{% endif %}
         <tr class="grand"><td>Total TTC</td><td class="right">{{ block('sign') }}{{ document.totalIncludingTax.format }}</td></tr>
         {% block extra_totals %}{% endblock %}
     </table>

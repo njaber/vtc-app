@@ -28,6 +28,8 @@ use App\Repository\RideRepository;
 use App\Security\ApiTokenRequest;
 use App\Security\InvoiceVoter;
 use App\Security\RideVoter;
+use App\Tipping\InvalidTip;
+use App\Tipping\Tips;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\ExpressionLanguage\Expression;
@@ -99,9 +101,9 @@ final class AccountController extends AbstractController
 
     #[Route('/courses/{id}', name: 'account_ride_show', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
     #[IsGranted(RideVoter::VIEW, 'ride')]
-    public function showRide(Ride $ride): Response
+    public function showRide(Ride $ride, #[MapQueryParameter] ?string $pourboire = null): Response
     {
-        return $this->renderRide($ride, $this->createRatingForm($ride));
+        return $this->renderRide($ride, $this->createRatingForm($ride), tipReturn: $pourboire);
     }
 
     #[Route('/courses/{id}/note', name: 'account_ride_rate', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
@@ -128,9 +130,14 @@ final class AccountController extends AbstractController
     /**
      * @param FormInterface<RatingData> $ratingForm
      */
-    private function renderRide(Ride $ride, FormInterface $ratingForm, int $status = Response::HTTP_OK): Response
+    private function renderRide(Ride $ride, FormInterface $ratingForm, int $status = Response::HTTP_OK, ?string $tipReturn = null): Response
     {
-        return $this->render('account/ride_show.html.twig', ['ride' => $ride, 'ratingForm' => $ratingForm], new Response(status: $status));
+        return $this->render('account/ride_show.html.twig', [
+            'ride' => $ride,
+            'ratingForm' => $ratingForm,
+            'tipReturn' => $tipReturn,
+            'tipSuggestions' => Tips::SUGGESTED_EUROS,
+        ], new Response(status: $status));
     }
 
     /**
@@ -155,7 +162,33 @@ final class AccountController extends AbstractController
             return $this->redirectToRoute('account_ride_show', ['id' => $ride->getId()], Response::HTTP_SEE_OTHER);
         }
 
-        return $this->applyTransition(static fn () => $workflow->cancel($ride), 'Course annulée.', 'account_ride_show', ['id' => $ride->getId()]);
+        $fee = $workflow->lateCancellationFee($ride);
+
+        return $this->applyTransition(
+            static fn () => $workflow->cancel($ride, chargeLateFee: true),
+            $fee->cents > 0 ? \sprintf('Course annulée. Des frais d\'annulation tardive de %s vous sont facturés.', $fee->format()) : 'Course annulée.',
+            'account_ride_show',
+            ['id' => $ride->getId()],
+        );
+    }
+
+    #[Route('/courses/{id}/pourboire', name: 'account_ride_tip', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
+    #[IsGranted(RideVoter::VIEW, 'ride')]
+    public function tipRide(Request $request, Ride $ride, Tips $tips): Response
+    {
+        if (!$this->isCsrfTokenValid('ride-tip', $request->getPayload()->getString('_token'))) {
+            throw $this->createAccessDeniedException('Jeton CSRF invalide.');
+        }
+
+        $back = fn (string $status) => $this->generateUrl('account_ride_show', ['id' => $ride->getId(), 'pourboire' => $status], UrlGeneratorInterface::ABSOLUTE_URL).'#pourboire';
+
+        try {
+            return $this->redirect($tips->checkoutUrl($ride, $request->getPayload()->getInt('montant'), $back('merci'), $back('annule')), Response::HTTP_SEE_OTHER);
+        } catch (InvalidTip|OnlinePaymentFailed $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('account_ride_show', ['id' => $ride->getId()], Response::HTTP_SEE_OTHER);
+        }
     }
 
     #[Route('/factures/{id}', name: 'account_invoice_show', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]

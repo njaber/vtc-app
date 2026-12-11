@@ -20,6 +20,7 @@ use App\Scheduling\Message\PurgeExpiredApiTokens;
 use App\Scheduling\Message\PurgeHistory;
 use App\Scheduling\Message\SendDocumentExpiryAlerts;
 use App\Scheduling\Message\SendInvoiceReminders;
+use App\Scheduling\Message\SendMaintenanceAlerts;
 use App\Scheduling\Message\SendRatingRequests;
 use App\Scheduling\Message\SendRideReminders;
 use Symfony\Component\Clock\Clock;
@@ -44,7 +45,7 @@ final class ScheduledTasksTest extends AppWebTestCase
             $schedule->getRecurringMessages(),
         );
 
-        self::assertSame([SendRideReminders::class, GenerateRecurringRides::class, IssueMonthlyInvoices::class, IssueDriverStatements::class, SendDocumentExpiryAlerts::class, SendInvoiceReminders::class, SendRatingRequests::class, PurgeExpiredApiTokens::class, ExpireQuotes::class, PurgeHistory::class], $messages);
+        self::assertSame([SendRideReminders::class, GenerateRecurringRides::class, IssueMonthlyInvoices::class, IssueDriverStatements::class, SendDocumentExpiryAlerts::class, SendInvoiceReminders::class, SendRatingRequests::class, PurgeExpiredApiTokens::class, ExpireQuotes::class, PurgeHistory::class, SendMaintenanceAlerts::class], $messages);
     }
 
     public function testRideRemindersAreSentOnceForTomorrowRides(): void

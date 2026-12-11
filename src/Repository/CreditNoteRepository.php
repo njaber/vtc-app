@@ -31,12 +31,12 @@ class CreditNoteRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return iterable<array{number: string, issuedAt: \DateTimeImmutable, billedName: string, billedCompany: ?string, billedEmail: string, description: string, totalCents: int, vatRate: int, invoiceNumber: string}>
+     * @return iterable<array{number: string, issuedAt: \DateTimeImmutable, billedName: string, billedCompany: ?string, billedEmail: string, description: string, totalCents: int, disbursementCents: int, vatRate: int, invoiceNumber: string}>
      */
     public function iterateIssuedBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): iterable
     {
         return $this->createQueryBuilder('c')
-            ->select('c.number', 'c.issuedAt', 'c.billedName', 'c.billedCompany', 'c.billedEmail', 'c.description', 'c.totalCents', 'c.vatRate', 'i.number AS invoiceNumber')
+            ->select('c.number', 'c.issuedAt', 'c.billedName', 'c.billedCompany', 'c.billedEmail', 'c.description', 'c.totalCents', 'c.disbursementCents', 'c.vatRate', 'i.number AS invoiceNumber')
             ->join('c.invoice', 'i')
             ->andWhere('c.issuedAt >= :from AND c.issuedAt < :to')
             ->setParameter('from', $from)

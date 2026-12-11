@@ -3,7 +3,7 @@
 {% else %}
     <div class="table-wrap">
         <table class="table">
-            <thead><tr><th>Numéro</th><th>Mois</th>{% if show_driver %}<th>Chauffeur</th>{% endif %}<th class="num">Courses</th><th class="num">HT</th><th class="num">Commission</th><th class="num">Part chauffeur</th><th></th></tr></thead>
+            <thead><tr><th>Numéro</th><th>Mois</th>{% if show_driver %}<th>Chauffeur</th>{% endif %}<th class="num">Courses</th><th class="num">HT</th><th class="num">Commission</th><th class="num">Part chauffeur</th><th class="num">Frais et pourboires</th><th class="num">Total à verser</th><th></th></tr></thead>
             <tbody>
                 {% for statement in statements %}
                     <tr>
@@ -13,7 +13,9 @@
                         <td class="num">{{ statement.rideCount }}</td>
                         <td class="num nowrap">{{ statement.net.format }}</td>
                         <td class="num nowrap">−{{ statement.commission.format }}</td>
-                        <td class="num nowrap"><strong>{{ statement.earnings.format }}</strong></td>
+                        <td class="num nowrap">{{ statement.earnings.format }}</td>
+                        <td class="num nowrap">{{ statement.expenses.add(statement.tipsTotal).format }}</td>
+                        <td class="num nowrap"><strong>{{ statement.totalDue.format }}</strong></td>
                         <td><a class="btn btn--small" href="{{ path(pdf_route, {id: statement.id}) }}" data-turbo="false">PDF</a></td>
                     </tr>
                 {% endfor %}

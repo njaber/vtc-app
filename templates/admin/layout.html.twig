@@ -18,6 +18,8 @@
                 <a href="{{ path('driver_index') }}" class="{{ route starts with 'driver_' ? 'is-active' }}">Chauffeurs</a>
                 <a href="{{ path('vehicle_index') }}" class="{{ route starts with 'vehicle_' ? 'is-active' }}">Véhicules</a>
                 <a href="{{ path('invoice_index') }}" class="{{ route starts with 'invoice_' ? 'is-active' }}">Factures</a>
+                {% set pendingExpenses = pending_expenses_count() %}
+                <a href="{{ path('expense_index') }}" class="{{ route starts with 'expense_' ? 'is-active' }}">Frais à valider{% if pendingExpenses > 0 %} <span class="nav__count">{{ pendingExpenses }}</span>{% endif %}</a>
                 <a href="{{ path('statistics_index') }}" class="{{ route == 'statistics_index' ? 'is-active' }}">Statistiques</a>
                 <a href="{{ path('export_index') }}" class="{{ route starts with 'export_' ? 'is-active' }}">Exports</a>
                 <a href="{{ path('webhook_index') }}" class="{{ route starts with 'webhook_' ? 'is-active' }}">Webhooks</a>

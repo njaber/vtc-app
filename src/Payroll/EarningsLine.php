@@ -16,6 +16,7 @@ final readonly class EarningsLine
         public Money $net,
         public Money $commission,
         public Money $earnings,
+        public Money $expenses,
     ) {
     }
 }

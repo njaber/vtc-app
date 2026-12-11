@@ -1,0 +1,15 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    <p>Bonjour,</p>
+    <p>
+        Intervention <strong>{{ item.type.label|lower }}</strong> {{ overdue ? 'en retard' : 'à prévoir' }} sur le véhicule
+        <strong>{{ vehicle.model }}</strong> ({{ vehicle.licensePlate }}){% if driver %}, conduit par {{ driver.fullName }}{% endif %} :
+        échéance {{ item.describeDue }}{% if vehicle.mileageKm is not null %}, compteur à {{ vehicle.mileageKm|number_format(0, ',', ' ') }} km{% endif %}.
+    </p>
+    {% if item.type.blocksWhenOverdue %}
+        <p>Passé l'échéance, le véhicule ne peut plus être affecté à une course.</p>
+    {% endif %}
+    {% if item.notes %}<p>Remarque : {{ item.notes }}</p>{% endif %}
+    {{ include('email/_button.html.twig', {url: url('vehicle_show', {id: vehicle.id}), label: 'Voir le véhicule'}) }}
+{% endblock %}

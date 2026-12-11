@@ -7,7 +7,11 @@
         {{ include('email/_ride_summary.html.twig', {show_price: false}) }}
     {% else %}
         <p>Bonjour {{ ride.customer.firstName }},</p>
-        <p>Votre course a bien été annulée. Aucun montant ne vous sera facturé.</p>
+        {% if ride.chargedWithoutService %}
+            <p>Votre course a bien été annulée. L'annulation étant intervenue moins de {{ late_cancellation_hours() }} heures avant la prise en charge, des frais d'annulation tardive de <strong>{{ ride.cancellationFee.format }}</strong> vous sont facturés : vous recevrez la facture séparément.</p>
+        {% else %}
+            <p>Votre course a bien été annulée. Aucun montant ne vous sera facturé.</p>
+        {% endif %}
         {{ include('email/_ride_summary.html.twig') }}
     {% endif %}
 {% endblock %}

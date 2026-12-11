@@ -6,7 +6,9 @@ namespace App\Compliance;
 
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 
 final readonly class DocumentStorage
 {
@@ -36,6 +38,15 @@ final readonly class DocumentStorage
         }
 
         return $path;
+    }
+
+    public function response(StoredFile $file, string $fallbackName): BinaryFileResponse
+    {
+        $response = new BinaryFileResponse($this->path($file), headers: ['Content-Type' => $file->mimeType]);
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_INLINE, $file->originalName, $fallbackName);
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+
+        return $response;
     }
 
     public function delete(StoredFile $file): void

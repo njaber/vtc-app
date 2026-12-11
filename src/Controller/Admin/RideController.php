@@ -140,7 +140,17 @@ final class RideController extends AbstractController
     {
         $this->denyUnlessValidRideToken($request);
 
-        return $this->applyTransition(fn () => $this->workflow->cancel($ride), 'Course annulée.', 'ride_show', ['id' => $ride->getId()]);
+        $chargeFee = $request->getPayload()->getBoolean('frais');
+
+        return $this->applyTransition(fn () => $this->workflow->cancel($ride, $chargeFee), $chargeFee ? 'Course annulée, frais d\'annulation facturés.' : 'Course annulée.', 'ride_show', ['id' => $ride->getId()]);
+    }
+
+    #[Route('/{id}/client-absent', name: 'ride_no_show', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
+    public function noShow(Request $request, Ride $ride): Response
+    {
+        $this->denyUnlessValidRideToken($request);
+
+        return $this->applyTransition(fn () => $this->workflow->markNoShow($ride), 'Client déclaré absent, frais facturés.', 'ride_show', ['id' => $ride->getId()]);
     }
 
     /**

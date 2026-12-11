@@ -27,7 +27,7 @@ final readonly class InvoiceIssuer
 
     public function issueFor(Ride $ride): ?Invoice
     {
-        if (null !== $ride->getInvoice() || null !== $ride->getCustomer()->getBusinessAccount()) {
+        if (null !== $ride->getInvoice() || null !== $ride->getCustomer()->getBusinessAccount() || $ride->hasPendingExpenses()) {
             return $ride->getInvoice();
         }
 

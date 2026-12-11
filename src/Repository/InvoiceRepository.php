@@ -82,12 +82,12 @@ class InvoiceRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return array<string, int> invoiced cents by month (Y-m), cancelled invoices excluded
+     * @return array<string, int> invoiced cents by month (Y-m), disbursements and cancelled invoices excluded
      */
     public function monthlyRevenueCents(\DateTimeImmutable $from, \DateTimeImmutable $to): array
     {
         $rows = $this->getEntityManager()->getConnection()->fetchAllKeyValue(
-            "SELECT to_char(date_trunc('month', issued_at), 'YYYY-MM'), SUM(total_cents)
+            "SELECT to_char(date_trunc('month', issued_at), 'YYYY-MM'), SUM(total_cents - disbursement_cents)
              FROM invoice WHERE credit_note_id IS NULL AND issued_at >= :from AND issued_at < :to GROUP BY 1",
             ['from' => $from->format('Y-m-d H:i:s'), 'to' => $to->format('Y-m-d H:i:s')],
         );
@@ -103,7 +103,7 @@ class InvoiceRepository extends ServiceEntityRepository
     public function revenueCentsBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): int
     {
         return (int) $this->createQueryBuilder('i')
-            ->select('COALESCE(SUM(i.totalCents), 0)')
+            ->select('COALESCE(SUM(i.totalCents - i.disbursementCents), 0)')
             ->andWhere('i.creditNote IS NULL')
             ->andWhere('i.issuedAt >= :from AND i.issuedAt < :to')
             ->setParameter('from', $from)
@@ -113,12 +113,12 @@ class InvoiceRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return iterable<array{number: string, issuedAt: \DateTimeImmutable, billedName: string, billedCompany: ?string, billedEmail: string, description: string, totalCents: int, vatRate: int, paidCents: int, creditNoteNumber: ?string}>
+     * @return iterable<array{number: string, issuedAt: \DateTimeImmutable, billedName: string, billedCompany: ?string, billedEmail: string, description: string, totalCents: int, disbursementCents: int, vatRate: int, paidCents: int, creditNoteNumber: ?string}>
      */
     public function iterateIssuedBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): iterable
     {
         return $this->createQueryBuilder('i')
-            ->select('i.number', 'i.issuedAt', 'i.billedName', 'i.billedCompany', 'i.billedEmail', 'i.description', 'i.totalCents', 'i.vatRate', 'i.paidCents', 'c.number AS creditNoteNumber')
+            ->select('i.number', 'i.issuedAt', 'i.billedName', 'i.billedCompany', 'i.billedEmail', 'i.description', 'i.totalCents', 'i.disbursementCents', 'i.vatRate', 'i.paidCents', 'c.number AS creditNoteNumber')
             ->leftJoin('i.creditNote', 'c')
             ->andWhere('i.issuedAt >= :from AND i.issuedAt < :to')
             ->setParameter('from', $from)

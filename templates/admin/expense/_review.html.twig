@@ -1,0 +1,13 @@
+<div class="expense-review">
+    <form method="post" action="{{ path('expense_approve', {id: expense.id}) }}" class="inline-form">
+        <input type="hidden" name="_token" value="{{ csrf_token('ride-expense') }}" data-controller="csrf-protection">
+        <input type="hidden" name="from" value="{{ from }}">
+        <button class="btn btn--small btn--primary" type="submit">Valider</button>
+    </form>
+    <form method="post" action="{{ path('expense_reject', {id: expense.id}) }}" class="inline-form">
+        <input type="hidden" name="_token" value="{{ csrf_token('ride-expense') }}" data-controller="csrf-protection">
+        <input type="hidden" name="from" value="{{ from }}">
+        <input type="text" name="motif" placeholder="Motif du refus" required maxlength="255" aria-label="Motif du refus">
+        <button class="btn btn--small btn--danger" type="submit">Refuser</button>
+    </form>
+</div>

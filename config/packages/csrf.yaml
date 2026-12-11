@@ -26,3 +26,6 @@ framework:
             - two_factor
             - two-factor-settings
             - webhook-action
+            - ride-tip
+            - ride-expense
+            - vehicle-action

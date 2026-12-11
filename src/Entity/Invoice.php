@@ -52,12 +52,15 @@ class Invoice
     #[ORM\Column(type: Types::TEXT)]
     private string $description;
 
-    /** @var list<array{reference: string, description: string, amountCents: int}> */
+    /** @var list<array{reference: string, description: string, amountCents: int, disbursement?: bool}> */
     #[ORM\Column(type: Types::JSON)]
     private array $lines;
 
     #[ORM\Column]
     private int $totalCents;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $disbursementCents = 0;
 
     #[ORM\Column(type: Types::SMALLINT)]
     private int $vatRate;
@@ -118,12 +121,22 @@ class Invoice
         foreach ($rides as $ride) {
             $ride->attachToInvoice($this);
             $this->rides->add($ride);
-            $this->lines[] = ['reference' => $ride->getReference(), 'description' => self::describe($ride), 'amountCents' => $ride->getFare()->cents];
-            $waiting = $ride->getWaitingTime();
-            if (null !== $waiting && $waiting->charge->cents > 0) {
-                $this->lines[] = ['reference' => $ride->getReference(), 'description' => $waiting->label(), 'amountCents' => $waiting->charge->cents];
+            if ($ride->isChargedWithoutService()) {
+                $this->lines[] = ['reference' => $ride->getReference(), 'description' => self::describe($ride), 'amountCents' => $ride->getCancellationFee()->cents];
+            } else {
+                $this->lines[] = ['reference' => $ride->getReference(), 'description' => self::describe($ride), 'amountCents' => $ride->getFare()->cents];
+                $waiting = $ride->getWaitingTime();
+                if (null !== $waiting && $waiting->charge->cents > 0) {
+                    $this->lines[] = ['reference' => $ride->getReference(), 'description' => $waiting->label(), 'amountCents' => $waiting->charge->cents];
+                }
             }
-            $this->totalCents += $ride->getPrice()->cents;
+            $this->totalCents += $ride->getBillableAmount()->cents;
+
+            foreach ($ride->getApprovedExpenses() as $expense) {
+                $this->lines[] = ['reference' => $ride->getReference(), 'description' => 'Débours : '.mb_lcfirst($expense->label()), 'amountCents' => $expense->getAmount()->cents, 'disbursement' => true];
+                $this->disbursementCents += $expense->getAmount()->cents;
+                $this->totalCents += $expense->getAmount()->cents;
+            }
         }
 
         if (null !== $businessAccount) {
@@ -166,6 +179,18 @@ class Invoice
 
     private static function describe(Ride $ride): string
     {
+        if ($ride->isChargedWithoutService()) {
+            return \sprintf(
+                '%s : course %s du %s, %s → %s (prix de la course %s)',
+                $ride->getFeeLabel(),
+                $ride->getReference(),
+                $ride->getPickupAt()->format('d/m/Y H:i'),
+                $ride->getPickupAddress(),
+                $ride->getDropoffAddress(),
+                $ride->getPrice()->format(),
+            );
+        }
+
         $description = \sprintf(
             'Course %s du %s : %s → %s (%s km)',
             $ride->getReference(),
@@ -285,7 +310,7 @@ class Invoice
     }
 
     /**
-     * @return list<array{reference: string, description: string, amount: Money}>
+     * @return list<array{reference: string, description: string, amount: Money, disbursement: bool}>
      */
     public function getLines(): array
     {
@@ -293,6 +318,7 @@ class Invoice
             'reference' => $line['reference'],
             'description' => $line['description'],
             'amount' => Money::fromCents($line['amountCents']),
+            'disbursement' => $line['disbursement'] ?? false,
         ], $this->lines);
     }
 
@@ -341,14 +367,24 @@ class Invoice
         return Money::fromCents($this->totalCents);
     }
 
+    public function getDisbursements(): Money
+    {
+        return Money::fromCents($this->disbursementCents);
+    }
+
+    public function getTaxableTotal(): Money
+    {
+        return Money::fromCents($this->totalCents - $this->disbursementCents);
+    }
+
     public function getTotalExcludingTax(): Money
     {
-        return Money::fromCents($this->totalCents)->excludingVat($this->vatRate);
+        return $this->getTaxableTotal()->excludingVat($this->vatRate);
     }
 
     public function getVatAmount(): Money
     {
-        return $this->getTotalIncludingTax()->subtract($this->getTotalExcludingTax());
+        return $this->getTaxableTotal()->subtract($this->getTotalExcludingTax());
     }
 
     public function getAmountPaid(): Money

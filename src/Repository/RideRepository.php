@@ -8,9 +8,13 @@ use App\Entity\BusinessAccount;
 use App\Entity\Customer;
 use App\Entity\Driver;
 use App\Entity\Ride;
+use App\Entity\RideExpense;
+use App\Entity\RideExpenseStatus;
 use App\Entity\RideSeries;
 use App\Entity\RideStatus;
+use App\Entity\Tip;
 use App\Entity\User;
+use App\Entity\Vehicle;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\Tools\Pagination\Paginator;
@@ -246,14 +250,16 @@ class RideRepository extends ServiceEntityRepository
             ->addSelect('c', 'b')
             ->join('r.customer', 'c')
             ->join('c.businessAccount', 'b')
-            ->andWhere('r.status = :completed')
+            ->andWhere('r.status = :completed OR r.cancellationFeeCents > 0')
             ->andWhere('r.invoice IS NULL')
+            ->andWhere('NOT EXISTS (SELECT 1 FROM '.RideExpense::class.' e WHERE e.ride = r AND e.status = :pending)')
             ->setParameter('completed', RideStatus::Completed)
+            ->setParameter('pending', RideExpenseStatus::Pending)
             ->orderBy('b.id')
             ->addOrderBy('r.pickupAt');
 
         if (null !== $completedBefore) {
-            $qb->andWhere('r.completedAt < :before')->setParameter('before', $completedBefore);
+            $qb->andWhere('COALESCE(r.completedAt, r.cancelledAt) < :before')->setParameter('before', $completedBefore);
         }
         if (null !== $account) {
             $qb->andWhere('b = :account')->setParameter('account', $account);
@@ -265,20 +271,37 @@ class RideRepository extends ServiceEntityRepository
     /**
      * @return list<Ride>
      */
+    public function findUpcomingAssignedToVehicle(Vehicle $vehicle, \DateTimeImmutable $from): array
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.vehicle = :vehicle')
+            ->andWhere('r.status = :assigned')
+            ->andWhere('r.pickupAt >= :from')
+            ->setParameter('vehicle', $vehicle)
+            ->setParameter('assigned', RideStatus::Assigned)
+            ->setParameter('from', $from)
+            ->orderBy('r.pickupAt')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return list<Ride>
+     */
     public function findPayableForDriver(Driver $driver, \DateTimeImmutable $from, \DateTimeImmutable $until): array
     {
         return $this->createQueryBuilder('r')
             ->leftJoin('r.invoice', 'i')
             ->andWhere('r.driver = :driver')
-            ->andWhere('r.status = :completed')
-            ->andWhere('r.completedAt >= :from')
-            ->andWhere('r.completedAt < :until')
+            ->andWhere('r.status = :completed OR r.cancellationFeeCents > 0')
+            ->andWhere('COALESCE(r.completedAt, r.cancelledAt) >= :from')
+            ->andWhere('COALESCE(r.completedAt, r.cancelledAt) < :until')
             ->andWhere('i.id IS NULL OR i.creditNote IS NULL')
             ->setParameter('driver', $driver)
             ->setParameter('completed', RideStatus::Completed)
             ->setParameter('from', $from)
             ->setParameter('until', $until)
-            ->orderBy('r.completedAt')
+            ->orderBy('r.pickupAt')
             ->getQuery()
             ->getResult();
     }
@@ -286,12 +309,13 @@ class RideRepository extends ServiceEntityRepository
     /**
      * @return list<Driver>
      */
-    public function findDriversWithCompletedRidesBetween(\DateTimeImmutable $from, \DateTimeImmutable $until): array
+    public function findDriversToPayBetween(\DateTimeImmutable $from, \DateTimeImmutable $until): array
     {
         return $this->getEntityManager()->createQueryBuilder()
             ->select('d')
             ->from(Driver::class, 'd')
-            ->andWhere('EXISTS (SELECT 1 FROM '.Ride::class.' r WHERE r.driver = d AND r.status = :completed AND r.completedAt >= :from AND r.completedAt < :until)')
+            ->andWhere('EXISTS (SELECT 1 FROM '.Ride::class.' r WHERE r.driver = d AND (r.status = :completed OR r.cancellationFeeCents > 0) AND COALESCE(r.completedAt, r.cancelledAt) >= :from AND COALESCE(r.completedAt, r.cancelledAt) < :until)'
+                .' OR EXISTS (SELECT 1 FROM '.Tip::class.' t WHERE t.driver = d AND t.paidAt >= :from AND t.paidAt < :until)')
             ->setParameter('completed', RideStatus::Completed)
             ->setParameter('from', $from)
             ->setParameter('until', $until)

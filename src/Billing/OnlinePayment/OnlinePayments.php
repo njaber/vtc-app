@@ -28,9 +28,13 @@ final readonly class OnlinePayments
             return false;
         }
 
-        $invoice = $this->invoices->find($checkout->invoiceId);
+        if (CheckoutPurpose::Invoice !== $checkout->purpose) {
+            throw new \InvalidArgumentException('Ce paiement ne règle pas une facture.');
+        }
+
+        $invoice = $this->invoices->find($checkout->subjectId);
         if (null === $invoice) {
-            $this->logger->error('Paiement en ligne {reference} pour une facture inconnue ({invoice}).', ['reference' => $checkout->reference, 'invoice' => $checkout->invoiceId]);
+            $this->logger->error('Paiement en ligne {reference} pour une facture inconnue ({invoice}).', ['reference' => $checkout->reference, 'invoice' => $checkout->subjectId]);
 
             return false;
         }

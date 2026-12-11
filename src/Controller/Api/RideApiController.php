@@ -131,13 +131,13 @@ final class RideApiController extends AbstractController
     #[Route('/{id}/annulation', name: 'api_ride_cancel', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
     #[IsGranted(RideVoter::VIEW, 'ride', message: 'Course introuvable.', statusCode: 404)]
     #[IsGranted(RideVoter::CANCEL, 'ride', message: 'Cette course ne peut plus être annulée (au plus tard une heure avant la prise en charge).', statusCode: 409)]
-    #[OA\Post(summary: 'Annuler une de ses courses, au plus tard une heure avant la prise en charge')]
+    #[OA\Post(summary: 'Annuler une de ses courses, au plus tard une heure avant la prise en charge', description: 'Une annulation tardive (voir APP_LATE_CANCELLATION_HOURS) est facturée : le montant figure dans cancellationFee.')]
     #[OA\Response(response: 200, description: 'Course annulée', content: new Model(type: RideView::class))]
     #[OA\Response(response: 409, description: 'La course ne peut plus être annulée')]
     public function cancel(Ride $ride, RideWorkflow $workflow): JsonResponse
     {
         try {
-            $workflow->cancel($ride);
+            $workflow->cancel($ride, chargeLateFee: true);
         } catch (InvalidRideTransition $e) {
             throw new ConflictHttpException($e->getMessage(), $e);
         }
