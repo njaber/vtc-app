@@ -6,15 +6,23 @@ namespace App\Controller\DriverArea;
 
 use App\Billing\InvoicePdf;
 use App\Booking\RideWorkflow;
+use App\Compliance\DocumentStorage;
+use App\Controller\Admin\DriverDocumentController;
 use App\Controller\Admin\DriverStatementController;
 use App\Controller\AppliesRideTransitions;
+use App\Controller\HandlesUnavailabilities;
+use App\Dispatch\Unavailabilities;
 use App\Entity\Driver;
+use App\Entity\DriverDocument;
+use App\Entity\DriverDocumentStatus;
 use App\Entity\DriverStatement;
+use App\Entity\DriverUnavailability;
 use App\Entity\Ride;
 use App\Entity\User;
 use App\Payroll\DriverStatements;
 use App\Repository\DriverRepository;
 use App\Repository\DriverStatementRepository;
+use App\Repository\DriverUnavailabilityRepository;
 use App\Repository\RideRepository;
 use App\Security\RideVoter;
 use App\Tracking\DriverPositions;
@@ -34,6 +42,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class DriverAreaController extends AbstractController
 {
     use AppliesRideTransitions;
+    use HandlesUnavailabilities;
 
     public function __construct(
         private readonly RideWorkflow $workflow,
@@ -41,7 +50,7 @@ final class DriverAreaController extends AbstractController
     }
 
     #[Route('', name: 'driver_area_index', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user, RideRepository $rides, DriverRepository $drivers): Response
+    public function index(#[CurrentUser] User $user, RideRepository $rides, DriverRepository $drivers, ClockInterface $clock): Response
     {
         $driver = $this->driverOf($user);
         $active = [];
@@ -60,6 +69,7 @@ final class DriverAreaController extends AbstractController
             'active' => array_reverse($active),
             'history' => $history,
             'rating' => $drivers->ratingSummaries()[(int) $driver->getId()] ?? null,
+            'documentWarnings' => array_values(array_filter($driver->documentChecklist($clock->now()), static fn (array $item) => DriverDocumentStatus::Valid !== $item['status'])),
         ]);
     }
 
@@ -86,6 +96,56 @@ final class DriverAreaController extends AbstractController
         return DriverStatementController::pdfResponse($pdf->renderDriverStatement($statement), $pdf->driverStatementFilename($statement));
     }
 
+    #[Route('/documents', name: 'driver_area_documents', methods: ['GET'])]
+    public function documents(#[CurrentUser] User $user, ClockInterface $clock): Response
+    {
+        $driver = $this->driverOf($user);
+
+        return $this->render('driver_area/documents.html.twig', ['driver' => $driver, 'checklist' => $driver->documentChecklist($clock->now())]);
+    }
+
+    #[Route('/documents/{id}/fichier', name: 'driver_area_document_file', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
+    public function documentFile(#[CurrentUser] User $user, DriverDocument $document, DocumentStorage $storage): Response
+    {
+        if ($document->getDriver() !== $this->driverOf($user)) {
+            throw $this->createNotFoundException('Document introuvable.');
+        }
+
+        return DriverDocumentController::fileResponse($document, $storage) ?? throw $this->createNotFoundException('Aucun justificatif pour ce document.');
+    }
+
+    #[Route('/indisponibilites', name: 'driver_area_unavailabilities', methods: ['GET', 'POST'])]
+    public function unavailabilities(Request $request, #[CurrentUser] User $user, Unavailabilities $unavailabilities, DriverUnavailabilityRepository $repository, ClockInterface $clock): Response
+    {
+        $driver = $this->driverOf($user);
+        $form = $this->handleUnavailabilityForm($request, $driver, $unavailabilities, $clock);
+        if (null === $form) {
+            return $this->redirectToRoute('driver_area_unavailabilities', status: Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->render('driver_area/unavailabilities.html.twig', [
+            'driver' => $driver,
+            'unavailabilities' => $repository->findCurrentAndUpcoming($driver, $clock->now()),
+            'form' => $form,
+        ]);
+    }
+
+    #[Route('/indisponibilites/{id}/supprimer', name: 'driver_area_unavailability_delete', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
+    public function deleteUnavailability(Request $request, #[CurrentUser] User $user, DriverUnavailability $unavailability, Unavailabilities $unavailabilities): Response
+    {
+        if (!$this->isCsrfTokenValid('delete', $request->getPayload()->getString('_token'))) {
+            throw $this->createAccessDeniedException('Jeton CSRF invalide.');
+        }
+        if ($unavailability->getDriver() !== $this->driverOf($user)) {
+            throw $this->createNotFoundException('Indisponibilité introuvable.');
+        }
+
+        $unavailabilities->remove($unavailability);
+        $this->addFlash('success', 'Indisponibilité supprimée.');
+
+        return $this->redirectToRoute('driver_area_unavailabilities', status: Response::HTTP_SEE_OTHER);
+    }
+
     #[Route('/courses/{id}', name: 'driver_area_ride_show', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
     #[IsGranted(RideVoter::DRIVE, 'ride')]
     public function show(Ride $ride): Response
@@ -108,7 +168,7 @@ final class DriverAreaController extends AbstractController
     {
         $this->denyUnlessValidRideToken($request);
 
-        return $this->applyTransition(fn () => $this->workflow->complete($ride), 'Course terminée, la facture a été envoyée au client.', 'driver_area_ride_show', ['id' => $ride->getId()]);
+        return $this->applyTransition(fn () => $this->workflow->complete($ride, $request->getPayload()->getInt('waiting_minutes')), 'Course terminée, la facture a été envoyée au client.', 'driver_area_ride_show', ['id' => $ride->getId()]);
     }
 
     #[Route('/courses/{id}/position', name: 'driver_area_ride_position', requirements: ['id' => Requirement::DIGITS], methods: ['POST'], format: 'json')]

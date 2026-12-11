@@ -58,6 +58,7 @@ final class DriverController extends AbstractController
             'driver' => $driver,
             'rides' => $rides->findForDriver($driver),
             'rating' => $drivers->ratingSummaries()[(int) $driver->getId()] ?? null,
+            'checklist' => $driver->documentChecklist($clock->now()),
             'reviews' => $rides->findRatedForDriver($driver, 5),
             'currentEarnings' => $payroll->earnings($driver, $clock->now()),
             'statements' => $statements->findForDriver($driver),

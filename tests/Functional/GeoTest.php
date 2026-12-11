@@ -36,9 +36,27 @@ final class GeoTest extends AppWebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertJsonStringEqualsJsonString(
-            '{"from":"Gare de Lyon","to":"Aéroport Orly","distanceKm":20.7,"durationMinutes":33,"toAirport":true}',
+            '{"from":"Gare de Lyon","to":"Aéroport Orly","distanceKm":20.7,"durationMinutes":33,"toAirport":true,"stops":[]}',
             (string) $this->client->getResponse()->getContent(),
         );
+    }
+
+    public function testItineraryThroughStops(): void
+    {
+        $this->client->request('GET', '/api/itineraire?depart=Gare+de+Lyon&arrivee=Montreuil&etapes[]=Bastille&etapes[]=+&etapes[]=Nation');
+
+        self::assertResponseIsSuccessful();
+        self::assertJsonStringEqualsJsonString(
+            '{"from":"Gare de Lyon","to":"Montreuil","distanceKm":28.7,"durationMinutes":53,"toAirport":false,"stops":["Bastille","Nation"]}',
+            (string) $this->client->getResponse()->getContent(),
+        );
+    }
+
+    public function testItineraryRejectsTooManyStops(): void
+    {
+        $this->client->request('GET', '/api/itineraire?depart=A&arrivee=B&etapes[]=1&etapes[]=2&etapes[]=3&etapes[]=4');
+
+        self::assertResponseStatusCodeSame(400);
     }
 
     public function testItineraryNotFound(): void

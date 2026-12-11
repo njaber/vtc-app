@@ -7,6 +7,7 @@ namespace App\Billing;
 use App\Repository\CreditNoteRepository;
 use App\Repository\DriverStatementRepository;
 use App\Repository\InvoiceRepository;
+use App\Repository\QuoteRepository;
 
 final readonly class InvoiceNumberGenerator
 {
@@ -14,6 +15,7 @@ final readonly class InvoiceNumberGenerator
         private InvoiceRepository $invoices,
         private CreditNoteRepository $creditNotes,
         private DriverStatementRepository $driverStatements,
+        private QuoteRepository $quotes,
     ) {
     }
 
@@ -36,6 +38,13 @@ final readonly class InvoiceNumberGenerator
         $year = (int) $issuedAt->format('Y');
 
         return self::format('R', $year, $this->driverStatements->lastNumberForYear($year));
+    }
+
+    public function nextQuote(\DateTimeImmutable $issuedAt): string
+    {
+        $year = (int) $issuedAt->format('Y');
+
+        return self::format('D', $year, $this->quotes->lastNumberForYear($year));
     }
 
     private static function format(string $prefix, int $year, ?string $last): string

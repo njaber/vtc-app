@@ -21,3 +21,5 @@ framework:
             - ride-position
             - driver-statements-issue
             - ride-series
+            - quote-response
+            - quote-cancel

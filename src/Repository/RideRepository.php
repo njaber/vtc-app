@@ -337,4 +337,22 @@ class RideRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /**
+     * @return list<Ride>
+     */
+    public function findBusyForDriverBetween(Driver $driver, \DateTimeImmutable $from, \DateTimeImmutable $until): array
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.driver = :driver')
+            ->andWhere('r.status IN (:busy)')
+            ->andWhere('r.pickupAt > :from AND r.pickupAt < :until')
+            ->setParameter('driver', $driver)
+            ->setParameter('busy', [RideStatus::Assigned, RideStatus::InProgress])
+            ->setParameter('from', $from)
+            ->setParameter('until', $until)
+            ->orderBy('r.pickupAt')
+            ->getQuery()
+            ->getResult();
+    }
 }

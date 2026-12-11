@@ -39,6 +39,9 @@
                         </th>
                         {% for day in planning.days %}
                             <td class="{{ day|date('Y-m-d') == today ? 'is-today' }}">
+                                {% for absence in row.absencesOn(day) %}
+                                    <span class="slot slot--absence" title="{{ absence.reason ?? 'Indisponible' }}"><strong>{{ absence.labelOn(day) }}</strong> Indisponible{% if absence.reason %}<span>{{ absence.reason }}</span>{% endif %}</span>
+                                {% endfor %}
                                 {% for ride in row.ridesOn(day) %}
                                     <a class="slot slot--{{ ride.status.value }}" href="{{ path('ride_show', {id: ride.id}) }}" title="{{ ride.pickupAddress }} → {{ ride.dropoffAddress }}">
                                         <strong>{{ ride.pickupAt|date('H:i') }}</strong> {{ ride.reference }}

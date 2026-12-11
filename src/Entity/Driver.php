@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Repository\DriverRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -51,6 +53,15 @@ class Driver
 
     #[ORM\Column(options: ['default' => true])]
     private bool $active = true;
+
+    /** @var Collection<int, DriverDocument> */
+    #[ORM\OneToMany(targetEntity: DriverDocument::class, mappedBy: 'driver', cascade: ['persist'])]
+    private Collection $documents;
+
+    public function __construct()
+    {
+        $this->documents = new ArrayCollection();
+    }
 
     public function getId(): ?int
     {
@@ -130,6 +141,60 @@ class Driver
     public function setActive(bool $active): void
     {
         $this->active = $active;
+    }
+
+    /** @return Collection<int, DriverDocument> */
+    public function getDocuments(): Collection
+    {
+        return $this->documents;
+    }
+
+    public function getDocument(DriverDocumentType $type): ?DriverDocument
+    {
+        return $this->documents->findFirst(static fn (int $key, DriverDocument $document) => $document->getType() === $type);
+    }
+
+    public function addDocument(DriverDocument $document): void
+    {
+        if ($document->getDriver() !== $this) {
+            throw new \LogicException('Ce document appartient à un autre chauffeur.');
+        }
+        $existing = $this->getDocument($document->getType());
+        if (null !== $existing && $existing !== $document) {
+            throw new \DomainException(\sprintf('Le document « %s » est déjà enregistré : renouvelez-le.', $document->getType()->label()));
+        }
+
+        if (null === $existing) {
+            $this->documents->add($document);
+        }
+    }
+
+    public function removeDocument(DriverDocument $document): void
+    {
+        $this->documents->removeElement($document);
+    }
+
+    /**
+     * @return list<array{type: DriverDocumentType, document: ?DriverDocument, status: DriverDocumentStatus}>
+     */
+    public function documentChecklist(\DateTimeImmutable $on): array
+    {
+        return array_map(function (DriverDocumentType $type) use ($on): array {
+            $document = $this->getDocument($type);
+
+            return ['type' => $type, 'document' => $document, 'status' => $document?->statusOn($on) ?? DriverDocumentStatus::Missing];
+        }, DriverDocumentType::cases());
+    }
+
+    /**
+     * @return list<DriverDocumentType>
+     */
+    public function documentIssuesOn(\DateTimeImmutable $day): array
+    {
+        return array_values(array_map(
+            static fn (array $item) => $item['type'],
+            array_filter($this->documentChecklist($day), static fn (array $item) => $item['status']->blocksAssignment()),
+        ));
     }
 
     public function __toString(): string

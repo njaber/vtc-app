@@ -20,7 +20,7 @@ final class FakeGeo implements AddressSearch, RoutePlanner
         ];
     }
 
-    public function itinerary(string $from, string $to): ?Itinerary
+    public function itinerary(string $from, string $to, array $via = []): ?Itinerary
     {
         if (str_contains($from.$to, 'introuvable')) {
             return null;
@@ -29,8 +29,9 @@ final class FakeGeo implements AddressSearch, RoutePlanner
         return new Itinerary(
             new Place($from, new Coordinates(2.373, 48.844), false),
             new Place($to, new Coordinates(2.389, 48.717), str_contains($to, 'Orly')),
-            20.7,
-            33,
+            20.7 + 4 * \count($via),
+            33 + 10 * \count($via),
+            array_map(static fn (string $stop) => new Place($stop, new Coordinates(2.38, 48.8), false), $via),
         );
     }
 }

@@ -8,13 +8,17 @@ use App\Billing\InvoiceReminders;
 use App\Billing\MonthlyInvoicing;
 use App\Booking\RecurringRides;
 use App\Booking\RideReminders;
+use App\Compliance\DriverDocuments;
 use App\Payroll\DriverStatements;
+use App\Quoting\QuoteResponses;
 use App\Rating\RatingRequests;
 use App\Repository\ApiTokenRepository;
+use App\Scheduling\Message\ExpireQuotes;
 use App\Scheduling\Message\GenerateRecurringRides;
 use App\Scheduling\Message\IssueDriverStatements;
 use App\Scheduling\Message\IssueMonthlyInvoices;
 use App\Scheduling\Message\PurgeExpiredApiTokens;
+use App\Scheduling\Message\SendDocumentExpiryAlerts;
 use App\Scheduling\Message\SendInvoiceReminders;
 use App\Scheduling\Message\SendRatingRequests;
 use App\Scheduling\Message\SendRideReminders;
@@ -31,6 +35,8 @@ final readonly class ScheduledTasksHandler
         private DriverStatements $driverStatements,
         private RecurringRides $recurringRides,
         private RatingRequests $ratingRequests,
+        private DriverDocuments $driverDocuments,
+        private QuoteResponses $quotes,
         private ApiTokenRepository $apiTokens,
         private ClockInterface $clock,
         private LoggerInterface $logger,
@@ -72,6 +78,18 @@ final readonly class ScheduledTasksHandler
     public function sendRatingRequests(SendRatingRequests $message): void
     {
         $this->logger->info('{count} demande(s) d\'avis envoyée(s).', ['count' => $this->ratingRequests->sendDue()]);
+    }
+
+    #[AsMessageHandler]
+    public function sendDocumentExpiryAlerts(SendDocumentExpiryAlerts $message): void
+    {
+        $this->logger->info('{count} alerte(s) d\'expiration de document envoyée(s).', ['count' => $this->driverDocuments->sendExpiryAlerts()]);
+    }
+
+    #[AsMessageHandler]
+    public function expireQuotes(ExpireQuotes $message): void
+    {
+        $this->logger->info('{count} devis expiré(s).', ['count' => $this->quotes->expireDue()]);
     }
 
     #[AsMessageHandler]

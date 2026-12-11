@@ -7,6 +7,7 @@ namespace App\Booking;
 use App\Entity\Driver;
 use App\Entity\Ride;
 use App\Entity\RideStatus;
+use App\Pricing\WaitingTime;
 use Symfony\Component\Workflow\Marking;
 use Symfony\Component\Workflow\MarkingStore\MarkingStoreInterface;
 
@@ -14,6 +15,7 @@ final readonly class RideMarkingStore implements MarkingStoreInterface
 {
     public const string AT = 'at';
     public const string DRIVER = 'driver';
+    public const string WAITING = 'waiting';
 
     public function getMarking(object $subject): Marking
     {
@@ -31,7 +33,7 @@ final readonly class RideMarkingStore implements MarkingStoreInterface
         match ($status) {
             RideStatus::Assigned => $ride->assign(self::driver($context)),
             RideStatus::InProgress => $ride->start(self::at($context)),
-            RideStatus::Completed => $ride->complete(self::at($context)),
+            RideStatus::Completed => $ride->complete(self::at($context), self::waiting($context)),
             RideStatus::Cancelled => $ride->cancel(self::at($context)),
             RideStatus::Booked => throw new \LogicException('Une course ne revient jamais à l\'état « réservée ».'),
         };
@@ -50,6 +52,16 @@ final readonly class RideMarkingStore implements MarkingStoreInterface
         $at = $context[self::AT] ?? null;
 
         return $at instanceof \DateTimeImmutable ? $at : throw new \InvalidArgumentException('Date de transition manquante.');
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private static function waiting(array $context): ?WaitingTime
+    {
+        $waiting = $context[self::WAITING] ?? null;
+
+        return null === $waiting || $waiting instanceof WaitingTime ? $waiting : throw new \InvalidArgumentException('Temps d\'attente invalide.');
     }
 
     /**

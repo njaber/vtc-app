@@ -1,0 +1,13 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    <p>Bonjour {{ document.driver.firstName }},</p>
+    {% if expired %}
+        <p>Votre document <strong>{{ document.type.label|lower }}</strong> a expiré le {{ document.expiresOn|date('d/m/Y') }}.</p>
+        <p>Aucune course ne peut vous être affectée tant qu'il n'est pas renouvelé.</p>
+    {% else %}
+        <p>Votre document <strong>{{ document.type.label|lower }}</strong> expire le {{ document.expiresOn|date('d/m/Y') }}.</p>
+        <p>Pensez à le renouveler et à nous transmettre le nouveau justificatif : sans lui, aucune course ne pourra vous être affectée après cette date.</p>
+    {% endif %}
+    {{ include('email/_button.html.twig', {url: url('driver_area_documents'), label: 'Voir mes documents'}) }}
+{% endblock %}

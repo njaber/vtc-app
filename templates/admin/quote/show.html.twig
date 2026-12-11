@@ -1,0 +1,46 @@
+{% extends 'admin/layout.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}Devis {{ quote.number }}{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Devis {{ quote.number }} {{ include('admin/quote/_status.html.twig') }}</h1>
+        <div class="actions">
+            <a class="btn" href="{{ path('quote_pdf', {id: quote.id}) }}" data-turbo="false">PDF</a>
+            {% if quote.ride %}
+                <a class="btn btn--primary" href="{{ path('ride_show', {id: quote.ride.id}) }}">Course {{ quote.ride.reference }}</a>
+            {% endif %}
+            {% if quote.status.value == 'sent' %}
+                {{ ui.post_button(path('quote_cancel', {id: quote.id}), 'Retirer le devis', 'quote-cancel', 'btn btn--danger', 'Retirer ce devis ? Le lien envoyé ne permettra plus de l\'accepter.') }}
+            {% endif %}
+        </div>
+    </header>
+
+    <div class="grid-2 grid-2--top">
+        <section class="card">
+            <h2>Trajet</h2>
+            {{ include('_quote_details.html.twig') }}
+        </section>
+
+        <section class="card">
+            <h2>Destinataire</h2>
+            <dl class="details">
+                <dt>Nom</dt><dd>{% if quote.customer %}<a href="{{ path('customer_show', {id: quote.customer.id}) }}">{{ quote.fullName }}</a>{% else %}{{ quote.fullName }} <span class="muted">(prospect)</span>{% endif %}</dd>
+                {% if quote.company %}<dt>Société</dt><dd>{{ quote.company }}</dd>{% endif %}
+                <dt>E-mail</dt><dd><a href="mailto:{{ quote.email }}">{{ quote.email }}</a></dd>
+                <dt>Téléphone</dt><dd>{{ quote.phone }}</dd>
+            </dl>
+
+            <h2>Suivi</h2>
+            <ul class="timeline">
+                <li>Émis et envoyé le {{ quote.issuedAt|date('d/m/Y à H:i') }}</li>
+                {% if quote.closedAt %}<li>{{ quote.status.label }} le {{ quote.closedAt|date('d/m/Y à H:i') }}</li>{% endif %}
+            </ul>
+            {% if status.value == 'sent' %}
+                <p class="muted">Lien de réponse envoyé au client :</p>
+                <input class="mono" type="text" readonly value="{{ publicUrl }}">
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}

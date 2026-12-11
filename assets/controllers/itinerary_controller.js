@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 
 export default class extends Controller {
-    static targets = ['pickup', 'dropoff', 'distance', 'airport', 'status'];
+    static targets = ['pickup', 'dropoff', 'stop', 'distance', 'airport', 'status'];
     static values = { addressesUrl: String, itineraryUrl: String };
 
     disconnect() {
@@ -60,7 +60,13 @@ export default class extends Controller {
         this.status('Calcul de l’itinéraire…');
 
         try {
-            const response = await fetch(`${this.itineraryUrlValue}?${new URLSearchParams({ depart: from, arrivee: to })}`, {
+            const params = new URLSearchParams({ depart: from, arrivee: to });
+            this.stopTargets
+                .map((input) => input.value.trim())
+                .filter((stop) => stop !== '')
+                .forEach((stop) => params.append('etapes[]', stop));
+
+            const response = await fetch(`${this.itineraryUrlValue}?${params}`, {
                 headers: { Accept: 'application/json' },
                 signal: this.routeAbort.signal,
             });
@@ -80,7 +86,8 @@ export default class extends Controller {
             }
 
             const distance = data.distanceKm.toLocaleString('fr-FR');
-            this.status(`Itinéraire : ${distance} km, environ ${data.durationMinutes} min${data.toAirport ? ' · aéroport détecté' : ''}.`);
+            const stops = data.stops.length > 0 ? ` · ${data.stops.length} arrêt${data.stops.length > 1 ? 's' : ''}` : '';
+            this.status(`Itinéraire : ${distance} km, environ ${data.durationMinutes} min${stops}${data.toAirport ? ' · aéroport détecté' : ''}.`);
         } catch (error) {
             if (error.name !== 'AbortError') {
                 this.status('Itinéraire indisponible : saisissez la distance.', true);

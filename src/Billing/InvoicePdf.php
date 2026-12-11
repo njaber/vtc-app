@@ -7,6 +7,7 @@ namespace App\Billing;
 use App\Entity\CreditNote;
 use App\Entity\DriverStatement;
 use App\Entity\Invoice;
+use App\Entity\Quote;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Twig\Environment;
@@ -46,6 +47,16 @@ final readonly class InvoicePdf
     public function driverStatementFilename(DriverStatement $statement): string
     {
         return \sprintf('releve-%s.pdf', $statement->getNumber());
+    }
+
+    public function renderQuote(Quote $quote): string
+    {
+        return $this->pdf('pdf/quote.html.twig', ['quote' => $quote]);
+    }
+
+    public function quoteFilename(Quote $quote): string
+    {
+        return \sprintf('devis-%s.pdf', $quote->getNumber());
     }
 
     /**

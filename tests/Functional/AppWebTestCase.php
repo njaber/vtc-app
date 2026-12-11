@@ -9,6 +9,8 @@ use App\Booking\RideBooking;
 use App\Booking\RideWorkflow;
 use App\Entity\Customer;
 use App\Entity\Driver;
+use App\Entity\DriverDocument;
+use App\Entity\DriverDocumentType;
 use App\Entity\Ride;
 use App\Entity\User;
 use App\Entity\Vehicle;
@@ -26,7 +28,7 @@ abstract class AppWebTestCase extends WebTestCase
     {
         $this->client = static::createClient();
         $this->entityManager()->getConnection()
-            ->executeStatement('TRUNCATE api_token, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle RESTART IDENTITY CASCADE');
+            ->executeStatement('TRUNCATE api_token, driver_document, driver_unavailability, quote, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle RESTART IDENTITY CASCADE');
     }
 
     protected function entityManager(): EntityManagerInterface
@@ -74,6 +76,9 @@ abstract class AppWebTestCase extends WebTestCase
         $driver->setVtcCardNumber('VTC-'.$plate);
         $driver->setVehicle($vehicle);
         $driver->setActive($active);
+        foreach (DriverDocumentType::cases() as $type) {
+            new DriverDocument($driver, $type, new \DateTimeImmutable('+5 years'), null, new \DateTimeImmutable());
+        }
         $this->entityManager()->persist($driver);
         $this->entityManager()->flush();
 

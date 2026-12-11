@@ -8,6 +8,7 @@ use App\Booking\InvalidRideTransition;
 use App\Pricing\AppliedSurcharge;
 use App\Pricing\TimeSurcharge;
 use App\Pricing\Trip;
+use App\Pricing\WaitingTime;
 use App\Rating\InvalidRating;
 use App\Rating\RideRating;
 use App\Repository\RideRepository;
@@ -114,6 +115,22 @@ class Ride
     #[ORM\Column(type: Types::SMALLINT, nullable: true)]
     private ?int $timeSurchargePercent = null;
 
+    /** @var list<string> */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $stops = [];
+
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $waitingMinutes = null;
+
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $billedWaitingMinutes = null;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $waitingCents = 0;
+
+    /**
+     * @param list<string> $stops
+     */
     public function __construct(
         Customer $customer,
         string $pickupAddress,
@@ -127,7 +144,13 @@ class Ride
         ?PromoCode $promoCode = null,
         ?AppliedSurcharge $surcharge = null,
         ?RideSeries $series = null,
+        array $stops = [],
     ) {
+        if (\count($stops) !== $trip->stops) {
+            throw new \InvalidArgumentException('Le nombre d\'arrêts ne correspond pas au trajet tarifé.');
+        }
+
+        $this->stops = $stops;
         $this->series = $series;
         $this->timeSurcharge = $surcharge?->kind;
         $this->timeSurchargePercent = $surcharge?->percent;
@@ -157,6 +180,10 @@ class Ride
         if ($vehicle->getCategory() !== $this->vehicleCategory) {
             throw InvalidRideTransition::vehicleMismatch($this->vehicleCategory);
         }
+        $issues = $driver->documentIssuesOn($this->pickupAt);
+        if ([] !== $issues) {
+            throw InvalidRideTransition::invalidDocuments($issues);
+        }
 
         $this->driver = $driver;
         $this->vehicle = $vehicle;
@@ -169,10 +196,17 @@ class Ride
         $this->startedAt = $at;
     }
 
-    public function complete(\DateTimeImmutable $at): void
+    public function complete(\DateTimeImmutable $at, ?WaitingTime $waiting = null): void
     {
         $this->status = RideStatus::Completed;
         $this->completedAt = $at;
+
+        if (null !== $waiting) {
+            $this->waitingMinutes = $waiting->minutes;
+            $this->billedWaitingMinutes = $waiting->billedMinutes;
+            $this->waitingCents = $waiting->charge->cents;
+            $this->priceCents += $waiting->charge->cents;
+        }
     }
 
     public function cancel(\DateTimeImmutable $at): void
@@ -251,9 +285,29 @@ class Ride
         return Money::fromCents($this->priceCents);
     }
 
+    public function getFare(): Money
+    {
+        return Money::fromCents($this->priceCents - $this->waitingCents);
+    }
+
     public function getListPrice(): Money
     {
-        return Money::fromCents($this->priceCents + $this->discountCents);
+        return $this->getFare()->add($this->getDiscount());
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getStops(): array
+    {
+        return $this->stops;
+    }
+
+    public function getWaitingTime(): ?WaitingTime
+    {
+        return null === $this->waitingMinutes
+            ? null
+            : new WaitingTime($this->waitingMinutes, (int) $this->billedWaitingMinutes, Money::fromCents($this->waitingCents));
     }
 
     public function getDiscount(): Money

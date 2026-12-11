@@ -64,6 +64,28 @@ final class GeoplateformeTest extends TestCase
         self::assertStringContainsString('start=2.373000%2C48.844000', $requests[2]);
     }
 
+    public function testItineraryPassesThroughStops(): void
+    {
+        $requests = [];
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requests) {
+            $requests[] = $url;
+
+            return match (true) {
+                str_contains($url, 'q=Bastille') => new JsonMockResponse(['features' => [self::address('Place de la Bastille 75011 Paris', 2.369, 48.853)]]),
+                str_contains($url, 'q=Gare') => new JsonMockResponse(['features' => [self::address('Gare de Lyon 75012 Paris', 2.373, 48.844)]]),
+                str_contains($url, 'q=Montreuil') => new JsonMockResponse(['features' => [self::address('Montreuil', 2.44, 48.86)]]),
+                default => new JsonMockResponse(['distance' => 9.04, 'duration' => 21.2]),
+            };
+        }, 'https://data.geopf.fr');
+
+        $itinerary = new Geoplateforme($client, new ArrayAdapter(), new NullLogger())->itinerary('Gare de Lyon', 'Montreuil', ['Bastille']);
+
+        self::assertNotNull($itinerary);
+        self::assertSame(['Place de la Bastille 75011 Paris'], array_map(static fn ($p) => $p->label, $itinerary->stops));
+        self::assertSame(9.0, $itinerary->distanceKm);
+        self::assertStringContainsString('intermediates=2.369000%2C48.853000', (string) end($requests));
+    }
+
     public function testUnknownAddressGivesNoItinerary(): void
     {
         self::assertNull($this->geo(new JsonMockResponse(['features' => []]), new JsonMockResponse(['features' => []]))->itinerary('zzz', 'yyy'));

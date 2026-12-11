@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Notification;
 
+use App\Billing\Company;
 use App\Billing\InvoicePdf;
 use App\Entity\CreditNote;
+use App\Entity\DriverDocument;
+use App\Entity\DriverDocumentStatus;
 use App\Entity\DriverStatement;
 use App\Entity\Invoice;
+use App\Entity\Quote;
 use App\Entity\Ride;
 use App\Entity\User;
 use App\Notification\Message\RideNotificationType;
@@ -21,6 +25,7 @@ final readonly class Mailer
     public function __construct(
         private MailerInterface $mailer,
         private InvoicePdf $invoicePdf,
+        private Company $company,
         #[Autowire(env: 'APP_MAILER_FROM')]
         private string $fromAddress,
     ) {
@@ -50,6 +55,34 @@ final readonly class Mailer
             'email/driver_statement.html.twig',
             ['statement' => $statement],
             [$this->invoicePdf->driverStatementFilename($statement) => $this->invoicePdf->renderDriverStatement($statement)],
+        );
+    }
+
+    public function sendDriverDocumentAlert(DriverDocument $document, \DateTimeImmutable $now): void
+    {
+        $driver = $document->getDriver();
+        if (null === $driver->getEmail()) {
+            return;
+        }
+        $expired = DriverDocumentStatus::Expired === $document->statusOn($now);
+
+        $this->send(
+            new Address($driver->getEmail(), $driver->getFullName()),
+            \sprintf('%s : %s le %s', $document->getType()->label(), $expired ? 'expiré' : 'expire', $document->getExpiresOn()->format('d/m/Y')),
+            'email/driver_document_expiring.html.twig',
+            ['document' => $document, 'expired' => $expired],
+            cc: new Address($this->company->email, $this->company->name),
+        );
+    }
+
+    public function sendQuote(Quote $quote, string $responseUrl): void
+    {
+        $this->send(
+            new Address($quote->getEmail(), $quote->getFullName()),
+            \sprintf('Votre devis %s', $quote->getNumber()),
+            'email/quote_issued.html.twig',
+            ['quote' => $quote, 'responseUrl' => $responseUrl],
+            [$this->invoicePdf->quoteFilename($quote) => $this->invoicePdf->renderQuote($quote)],
         );
     }
 
@@ -185,7 +218,7 @@ final readonly class Mailer
      * @param array<string, mixed>  $context
      * @param array<string, string> $pdfAttachments filename => PDF content
      */
-    private function send(Address $to, string $subject, string $template, array $context, array $pdfAttachments = []): void
+    private function send(Address $to, string $subject, string $template, array $context, array $pdfAttachments = [], ?Address $cc = null): void
     {
         $email = new TemplatedEmail()
             ->from(new Address($this->fromAddress, 'VTC Manager'))
@@ -193,6 +226,10 @@ final readonly class Mailer
             ->subject($subject)
             ->htmlTemplate($template)
             ->context($context);
+
+        if (null !== $cc) {
+            $email->cc($cc);
+        }
 
         foreach ($pdfAttachments as $filename => $content) {
             $email->attach($content, $filename, 'application/pdf');

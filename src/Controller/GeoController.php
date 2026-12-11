@@ -8,6 +8,7 @@ use App\Geo\AddressSearch;
 use App\Geo\GeoUnavailable;
 use App\Geo\Place;
 use App\Geo\RoutePlanner;
+use App\Pricing\Trip;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
@@ -39,6 +40,9 @@ final readonly class GeoController
         ], $places)));
     }
 
+    /**
+     * @param array<mixed> $etapes
+     */
     #[Route('/api/itineraire', name: 'api_itinerary', methods: ['GET'])]
     public function itinerary(
         Request $request,
@@ -47,11 +51,18 @@ final readonly class GeoController
         string $depart,
         #[MapQueryParameter]
         string $arrivee,
+        #[MapQueryParameter]
+        array $etapes = [],
     ): JsonResponse {
         $this->throttle($request);
 
+        $via = array_values(array_filter(array_map(static fn (mixed $stop) => \is_string($stop) ? trim($stop) : '', $etapes), static fn (string $stop) => '' !== $stop));
+        if (\count($via) > Trip::MAX_STOPS) {
+            return new JsonResponse(['error' => \sprintf('%d arrêts intermédiaires au plus.', Trip::MAX_STOPS)], JsonResponse::HTTP_BAD_REQUEST);
+        }
+
         try {
-            $itinerary = $planner->itinerary($depart, $arrivee);
+            $itinerary = $planner->itinerary($depart, $arrivee, $via);
         } catch (GeoUnavailable $e) {
             return new JsonResponse(['error' => $e->getMessage()], JsonResponse::HTTP_SERVICE_UNAVAILABLE);
         }
@@ -66,6 +77,7 @@ final readonly class GeoController
             'distanceKm' => $itinerary->distanceKm,
             'durationMinutes' => $itinerary->durationMinutes,
             'toAirport' => $itinerary->toAirport(),
+            'stops' => array_map(static fn (Place $stop) => $stop->label, $itinerary->stops),
         ]));
     }
 

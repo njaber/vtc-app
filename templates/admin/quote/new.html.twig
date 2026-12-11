@@ -1,0 +1,11 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Nouveau devis{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Nouveau devis</h1>
+    </header>
+
+    {{ include('_ride_booking_form.html.twig', {cancel_url: path('quote_index'), submit_label: 'Envoyer le devis'}) }}
+{% endblock %}

@@ -35,9 +35,14 @@ final readonly class PriceEstimateController
         ?string $code = null,
         #[MapQueryParameter]
         ?string $pickupAt = null,
+        #[MapQueryParameter]
+        int $stops = 0,
     ): JsonResponse {
         if ($distanceKm <= 0 || $distanceKm > 1000) {
             return new JsonResponse(['error' => 'La distance doit être comprise entre 0 et 1000 km.'], JsonResponse::HTTP_BAD_REQUEST);
+        }
+        if ($stops < 0 || $stops > Trip::MAX_STOPS) {
+            return new JsonResponse(['error' => \sprintf('%d arrêts intermédiaires au plus.', Trip::MAX_STOPS)], JsonResponse::HTTP_BAD_REQUEST);
         }
 
         try {
@@ -46,7 +51,7 @@ final readonly class PriceEstimateController
             return new JsonResponse(['error' => 'Date de prise en charge invalide.'], JsonResponse::HTTP_BAD_REQUEST);
         }
 
-        $trip = new Trip($distanceKm, $airport, $category, $pickup);
+        $trip = new Trip($distanceKm, $airport, $category, $pickup, $stops);
         $surcharge = $this->timeSurcharges->forTrip($trip);
         $listPrice = $this->calculator->priceFor($trip);
         $promoCode = $this->promoCodes->findUsable($code);
@@ -57,6 +62,7 @@ final readonly class PriceEstimateController
             'distanceKm' => $distanceKm,
             'airport' => $airport,
             'category' => $category->value,
+            'stops' => $stops,
             'priceInCents' => $price->cents,
             'price' => $price->format(),
             'listPriceInCents' => $listPrice->cents,

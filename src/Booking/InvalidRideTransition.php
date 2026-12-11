@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Booking;
 
+use App\Entity\DriverDocumentType;
 use App\Entity\RideStatus;
 use App\Entity\VehicleCategory;
 
@@ -27,6 +28,22 @@ final class InvalidRideTransition extends \DomainException
     public static function vehicleMismatch(VehicleCategory $expected): self
     {
         return new self(\sprintf('Cette course demande un véhicule de gamme « %s ».', $expected->label()));
+    }
+
+    /**
+     * @param non-empty-list<DriverDocumentType> $types
+     */
+    public static function invalidDocuments(array $types): self
+    {
+        return new self(\sprintf(
+            'Documents manquants ou expirés à la date de la course : %s.',
+            implode(', ', array_map(static fn (DriverDocumentType $type) => mb_lcfirst($type->label()), $types)),
+        ));
+    }
+
+    public static function driverAbsent(): self
+    {
+        return new self('Ce chauffeur est indisponible à l\'horaire de la course.');
     }
 
     public static function driverUnavailable(): self

@@ -1,0 +1,37 @@
+{% import '_macros.html.twig' as ui %}
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Document</th>
+                <th>Valable jusqu'au</th>
+                <th>Statut</th>
+                <th>Justificatif</th>
+                {% if can_delete %}<th></th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in checklist %}
+                <tr>
+                    <td>{{ item.type.label }}</td>
+                    <td class="nowrap">{{ item.document ? item.document.expiresOn|date('d/m/Y') : '—' }}</td>
+                    <td><span class="badge badge--document-{{ item.status.value }}">{{ item.status.label }}</span></td>
+                    <td>
+                        {% if item.document and item.document.file %}
+                            <a href="{{ path(file_route, {id: item.document.id}) }}" target="_blank" rel="noopener" data-turbo="false">{{ item.document.file.originalName }}</a>
+                        {% else %}
+                            <span class="muted">—</span>
+                        {% endif %}
+                    </td>
+                    {% if can_delete %}
+                        <td class="num">
+                            {% if item.document %}
+                                {{ ui.post_button(path('driver_document_delete', {id: item.document.id}), 'Supprimer', 'delete', 'btn btn--small btn--danger', 'Supprimer ce document ?') }}
+                            {% endif %}
+                        </td>
+                    {% endif %}
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

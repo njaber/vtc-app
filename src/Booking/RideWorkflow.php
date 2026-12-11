@@ -10,6 +10,8 @@ use App\Booking\Event\RideCompleted;
 use App\Booking\Event\RideStarted;
 use App\Entity\Driver;
 use App\Entity\Ride;
+use App\Pricing\WaitingCharges;
+use App\Repository\DriverUnavailabilityRepository;
 use App\Repository\RideRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
@@ -23,9 +25,11 @@ final readonly class RideWorkflow
     public function __construct(
         private WorkflowInterface $rideStateMachine,
         private RideRepository $rides,
+        private DriverUnavailabilityRepository $unavailabilities,
         private EntityManagerInterface $entityManager,
         private EventDispatcherInterface $eventDispatcher,
         private ClockInterface $clock,
+        private WaitingCharges $waitingCharges,
     ) {
     }
 
@@ -37,8 +41,12 @@ final readonly class RideWorkflow
     public function assign(Ride $ride, Driver $driver): void
     {
         $this->ensureCan($ride, RideTransition::Assign);
-        if ($this->rides->driverHasConflict($driver, $ride, new \DateInterval(self::DRIVER_MARGIN))) {
+        $margin = new \DateInterval(self::DRIVER_MARGIN);
+        if ($this->rides->driverHasConflict($driver, $ride, $margin)) {
             throw InvalidRideTransition::driverUnavailable();
+        }
+        if ($this->unavailabilities->hasOverlap($driver, $ride->getPickupAt(), $ride->getPickupAt()->add($margin))) {
+            throw InvalidRideTransition::driverAbsent();
         }
 
         $this->apply($ride, RideTransition::Assign, [RideMarkingStore::DRIVER => $driver]);
@@ -54,11 +62,17 @@ final readonly class RideWorkflow
         $this->eventDispatcher->dispatch(new RideStarted($ride));
     }
 
-    public function complete(Ride $ride): void
+    public function complete(Ride $ride, int $waitingMinutes = 0): void
     {
         $this->ensureCan($ride, RideTransition::Complete);
-        $this->entityManager->wrapInTransaction(function () use ($ride): void {
-            $this->apply($ride, RideTransition::Complete);
+        try {
+            $waiting = $this->waitingCharges->for($waitingMinutes);
+        } catch (\InvalidArgumentException $e) {
+            throw new InvalidRideTransition($e->getMessage(), previous: $e);
+        }
+
+        $this->entityManager->wrapInTransaction(function () use ($ride, $waiting): void {
+            $this->apply($ride, RideTransition::Complete, [RideMarkingStore::WAITING => $waiting]);
             $this->eventDispatcher->dispatch(new RideCompleted($ride));
         });
     }
