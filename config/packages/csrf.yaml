@@ -23,3 +23,6 @@ framework:
             - ride-series
             - quote-response
             - quote-cancel
+            - two_factor
+            - two-factor-settings
+            - webhook-action

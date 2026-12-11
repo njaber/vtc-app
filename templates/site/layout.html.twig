@@ -15,6 +15,9 @@
                     <a href="{{ path('account_book') }}">Réserver</a>
                     <a href="{{ path('account_index') }}">Mon espace</a>
                 {% endif %}
+                {% if is_granted('IS_AUTHENTICATED') %}
+                    <a href="{{ path('app_security_settings') }}">Sécurité</a>
+                {% endif %}
                 {% if app.user %}
                     <a href="{{ path('app_logout') }}" data-turbo="false">Se déconnecter</a>
                 {% else %}

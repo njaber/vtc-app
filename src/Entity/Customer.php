@@ -49,6 +49,9 @@ class Customer
     #[ORM\JoinColumn(onDelete: 'SET NULL')]
     private ?BusinessAccount $businessAccount = null;
 
+    #[ORM\Column(options: ['default' => false])]
+    private bool $smsNotifications = false;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -137,6 +140,21 @@ class Customer
     public function __toString(): string
     {
         return $this->getFullName();
+    }
+
+    public function acceptsSms(): bool
+    {
+        return $this->smsNotifications;
+    }
+
+    public function isSmsNotifications(): bool
+    {
+        return $this->smsNotifications;
+    }
+
+    public function setSmsNotifications(bool $smsNotifications): void
+    {
+        $this->smsNotifications = $smsNotifications;
     }
 
     public function getBusinessAccount(): ?BusinessAccount

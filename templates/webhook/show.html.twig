@@ -1,0 +1,75 @@
+{% extends layout %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}Webhook{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Webhook</h1>
+        <a class="btn" href="{{ path(prefix ~ '_index') }}">Tous les webhooks</a>
+    </header>
+
+    {% for secret in app.flashes('webhook_secret') %}
+        <div class="notice notice--token">
+            <p>Secret de signature : copiez-le maintenant et gardez-le côté serveur.</p>
+            <code class="token">{{ secret }}</code>
+        </div>
+    {% endfor %}
+
+    <section class="card">
+        <dl class="details">
+            <dt>Adresse</dt><dd class="mono">{{ endpoint.url }}</dd>
+            {% if endpoint.description %}<dt>Description</dt><dd>{{ endpoint.description }}</dd>{% endif %}
+            <dt>Compte</dt><dd>{{ endpoint.owner.email }}</dd>
+            <dt>Événements</dt><dd>{{ endpoint.events|map(e => e.value)|join(', ') }}</dd>
+            <dt>Créé le</dt><dd>{{ endpoint.createdAt|date('d/m/Y H:i') }}</dd>
+            <dt>État</dt>
+            <dd>
+                {% if endpoint.active %}
+                    <span class="badge badge--success">Actif</span>
+                    {% if endpoint.consecutiveFailures > 0 %}<span class="muted">{{ endpoint.consecutiveFailures }} échec(s) d'affilée</span>{% endif %}
+                {% else %}
+                    <span class="badge badge--danger">Désactivé le {{ endpoint.disabledAt|date('d/m/Y H:i') }}</span>
+                {% endif %}
+            </dd>
+        </dl>
+        <div class="actions">
+            {% if endpoint.active %}
+                {{ ui.post_button(path(prefix ~ '_ping', {id: endpoint.id}), 'Envoyer un test', 'webhook-action') }}
+            {% else %}
+                {{ ui.post_button(path(prefix ~ '_enable', {id: endpoint.id}), 'Réactiver', 'webhook-action', 'btn btn--primary') }}
+            {% endif %}
+            {{ ui.post_button(path(prefix ~ '_delete', {id: endpoint.id}), 'Supprimer', 'webhook-action', 'btn btn--danger', 'Supprimer ce webhook et son historique ?') }}
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Dernières livraisons</h2>
+        {% if deliveries is empty %}
+            <p class="empty">Aucune livraison.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table table--compact">
+                    <thead><tr><th>Date</th><th>Événement</th><th>Statut</th><th>Essais</th><th>Dernière réponse</th><th></th></tr></thead>
+                    <tbody>
+                        {% for delivery in deliveries %}
+                            <tr>
+                                <td class="nowrap">{{ delivery.createdAt|date('d/m/Y H:i:s') }}</td>
+                                <td><code>{{ delivery.eventType.value }}</code> <span class="muted mono">{{ delivery.eventId }}</span></td>
+                                <td>{{ delivery.statusLabel }}</td>
+                                <td class="num">{{ delivery.attempts }}</td>
+                                <td>{{ delivery.lastStatusCode ?? '' }} {{ delivery.lastError ?? '' }}</td>
+                                <td class="num">
+                                    {% if delivery.failedAt and endpoint.active %}
+                                        {{ ui.post_button(path(prefix ~ '_redeliver', {id: endpoint.id, delivery: delivery.id}), 'Renvoyer', 'webhook-action') }}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+        <p class="muted">Les livraisons sont conservées 30 jours.</p>
+    </section>
+{% endblock %}

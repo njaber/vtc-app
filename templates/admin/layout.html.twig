@@ -20,9 +20,12 @@
                 <a href="{{ path('invoice_index') }}" class="{{ route starts with 'invoice_' ? 'is-active' }}">Factures</a>
                 <a href="{{ path('statistics_index') }}" class="{{ route == 'statistics_index' ? 'is-active' }}">Statistiques</a>
                 <a href="{{ path('export_index') }}" class="{{ route starts with 'export_' ? 'is-active' }}">Exports</a>
+                <a href="{{ path('webhook_index') }}" class="{{ route starts with 'webhook_' ? 'is-active' }}">Webhooks</a>
+                <a href="{{ path('audit_log_index') }}" class="{{ route starts with 'audit_log_' ? 'is-active' }}">Journal</a>
             </nav>
             <div class="sidebar__footer">
                 <span class="muted">{{ app.user.userIdentifier }}</span>
+                <a href="{{ path('app_security_settings') }}">Sécurité</a>
                 <a href="{{ path('app_logout') }}" data-turbo="false">Se déconnecter</a>
             </div>
         </aside>

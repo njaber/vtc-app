@@ -1,0 +1,17 @@
+scheb_two_factor:
+    security_tokens:
+        - Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken
+        - Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken
+    totp:
+        enabled: true
+        issuer: 'VTC Manager'
+        leeway: 15
+        template: security/two_factor.html.twig
+    backup_codes:
+        enabled: true
+    code_reuse_cache: cache.app
+    code_reuse_cache_duration: 90
+
+when@test:
+    scheb_two_factor:
+        code_reuse_cache: null

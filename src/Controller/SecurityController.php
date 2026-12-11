@@ -28,6 +28,7 @@ final class SecurityController extends AbstractController
     public function afterLogin(): Response
     {
         return match (true) {
+            $this->isGranted('IS_AUTHENTICATED_2FA_IN_PROGRESS') => $this->redirectToRoute('2fa_login'),
             $this->isGranted('ROLE_ADMIN') => $this->redirectToRoute('app_dashboard'),
             $this->isGranted('ROLE_DRIVER') => $this->redirectToRoute('driver_area_index'),
             $this->isGranted('ROLE_CUSTOMER') => $this->redirectToRoute('account_index'),

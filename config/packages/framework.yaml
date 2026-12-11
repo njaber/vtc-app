@@ -22,6 +22,11 @@ framework:
                 timeout: 5
                 headers:
                     Accept: application/json
+            webhook.client:
+                scope: '^https://'
+                timeout: 10
+                max_duration: 15
+                max_redirects: 0
 
     #esi: true
     #fragments: true
@@ -29,6 +34,8 @@ framework:
 when@test:
     framework:
         test: true
+        http_client:
+            mock_response_factory: App\Tests\Functional\WebhookReceiver
         session:
             storage_factory_id: session.storage.factory.mock_file
         rate_limiter:
@@ -36,3 +43,6 @@ when@test:
                 policy: no_limit
             geo:
                 policy: no_limit
+
+    services:
+        App\Tests\Functional\WebhookReceiver: ~
