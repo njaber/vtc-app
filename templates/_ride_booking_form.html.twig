@@ -8,10 +8,48 @@
      data-itinerary-addresses-url-value="{{ path('api_address_search') }}"
      data-itinerary-itinerary-url-value="{{ path('api_itinerary') }}">
     {{ form_start(form) }}
+        {{ form_errors(form) }}
         {% if form.customer is defined %}{{ form_row(form.customer) }}{% endif %}
+        {% if form.firstName is defined %}
+            <fieldset class="prospect">
+                <legend class="muted">Ou nouveau prospect</legend>
+                <div class="grid-2">{{ form_row(form.firstName) }}{{ form_row(form.lastName) }}</div>
+                <div class="grid-2">{{ form_row(form.email) }}{{ form_row(form.phone) }}</div>
+                {{ form_row(form.company) }}
+            </fieldset>
+        {% endif %}
         {{ form_row(form.pickupAddress, {attr: address_attr|merge({list: 'pickup-suggestions', 'data-itinerary-target': 'pickup'})}) }}
+        {% set stop_attr = address_attr|merge({
+            list: 'stop-suggestions',
+            'data-itinerary-target': 'stop',
+            'data-price-estimate-target': 'stop',
+            'data-action': address_attr['data-action'] ~ ' input->price-estimate#update',
+            placeholder: 'Adresse de l’arrêt',
+        }) %}
+        <div class="form-row stops"
+             data-controller="stops"
+             data-action="stops:changed->itinerary#compute stops:changed->price-estimate#update"
+             data-stops-max-value="{{ constant('App\\Pricing\\Trip::MAX_STOPS') }}"
+             data-stops-index-value="{{ form.stops|length }}"
+             data-stops-prototype-value="{{ form_widget(form.stops.vars.prototype, {attr: stop_attr})|e('html_attr') }}">
+            {{ form_label(form.stops) }}
+            <div data-stops-target="list">
+                {% for stop in form.stops %}
+                    <div class="stop-row">
+                        {{ form_widget(stop, {attr: stop_attr}) }}
+                        <button type="button" class="btn btn--small btn--ghost" data-action="stops#remove">Retirer</button>
+                        {{ form_errors(stop) }}
+                    </div>
+                {% endfor %}
+            </div>
+            <button type="button" class="btn btn--small" data-action="stops#add" data-stops-target="addButton">+ Ajouter un arrêt</button>
+            {{ form_errors(form.stops) }}
+            {{ form_help(form.stops) }}
+        </div>
+        {% do form.stops.setRendered %}
         {{ form_row(form.dropoffAddress, {attr: address_attr|merge({list: 'dropoff-suggestions', 'data-itinerary-target': 'dropoff'})}) }}
         <datalist id="pickup-suggestions"></datalist>
+        <datalist id="stop-suggestions"></datalist>
         <datalist id="dropoff-suggestions"></datalist>
         <p class="itinerary muted" data-itinerary-target="status" aria-live="polite"></p>
         <div class="grid-3">
@@ -22,12 +60,15 @@
         {{ form_row(form.vehicleCategory, {attr: {'data-price-estimate-target': 'category', 'data-action': 'change->price-estimate#update'}}) }}
         {{ form_row(form.toAirport, {attr: {'data-price-estimate-target': 'airport', 'data-itinerary-target': 'airport', 'data-action': 'change->price-estimate#update'}}) }}
         {{ form_row(form.notes) }}
-        {{ form_row(form.promoCode, {attr: {'data-price-estimate-target': 'code', 'data-action': 'input->price-estimate#update'}}) }}
+        {% if form.promoCode is defined %}
+            {{ form_row(form.promoCode, {attr: {'data-price-estimate-target': 'code', 'data-action': 'input->price-estimate#update'}}) }}
+        {% endif %}
+        {% if form.validityDays is defined %}{{ form_row(form.validityDays) }}{% endif %}
 
         <p class="estimate">Prix estimé : <strong data-price-estimate-target="output">—</strong> <span class="muted" data-price-estimate-target="detail"></span></p>
 
         <div class="actions">
-            <button class="btn btn--primary" type="submit">Réserver</button>
+            <button class="btn btn--primary" type="submit">{{ submit_label ?? 'Réserver' }}</button>
             <a class="btn btn--ghost" href="{{ cancel_url }}">Annuler</a>
         </div>
     {{ form_end(form) }}

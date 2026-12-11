@@ -118,7 +118,11 @@ class Invoice
         foreach ($rides as $ride) {
             $ride->attachToInvoice($this);
             $this->rides->add($ride);
-            $this->lines[] = ['reference' => $ride->getReference(), 'description' => self::describe($ride), 'amountCents' => $ride->getPrice()->cents];
+            $this->lines[] = ['reference' => $ride->getReference(), 'description' => self::describe($ride), 'amountCents' => $ride->getFare()->cents];
+            $waiting = $ride->getWaitingTime();
+            if (null !== $waiting && $waiting->charge->cents > 0) {
+                $this->lines[] = ['reference' => $ride->getReference(), 'description' => $waiting->label(), 'amountCents' => $waiting->charge->cents];
+            }
             $this->totalCents += $ride->getPrice()->cents;
         }
 
@@ -170,6 +174,10 @@ class Invoice
             $ride->getDropoffAddress(),
             number_format($ride->getDistanceKm(), 1, ',', ''),
         );
+
+        if ([] !== $ride->getStops()) {
+            $description .= \sprintf(' — via %s', implode(', ', $ride->getStops()));
+        }
 
         if (null !== $ride->getTimeSurcharge()) {
             $description .= ' — '.mb_lcfirst($ride->getTimeSurcharge()->label());

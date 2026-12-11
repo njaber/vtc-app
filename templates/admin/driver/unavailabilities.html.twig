@@ -1,0 +1,11 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Indisponibilités — {{ driver.fullName }}{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Indisponibilités de <a href="{{ path('driver_show', {id: driver.id}) }}">{{ driver.fullName }}</a></h1>
+    </header>
+    <p class="muted">Aucune course ne peut être affectée à un chauffeur pendant une indisponibilité ; une période qui recouvre une course déjà affectée est refusée.</p>
+    {{ include('_unavailabilities.html.twig', {delete_route: 'driver_unavailability_delete'}) }}
+{% endblock %}

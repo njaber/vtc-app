@@ -1,0 +1,15 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block title %}Mes documents{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Mes documents</h1>
+        <a class="btn" href="{{ path('driver_area_index') }}">Mes courses</a>
+    </header>
+
+    <section class="card">
+        <p class="muted">Ces documents doivent être valables pour que des courses vous soient affectées. Envoyez les justificatifs renouvelés à {{ company.email }}.</p>
+        {{ include('_driver_documents_table.html.twig', {file_route: 'driver_area_document_file', can_delete: false}) }}
+    </section>
+{% endblock %}

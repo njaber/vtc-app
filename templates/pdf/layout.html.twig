@@ -39,8 +39,10 @@
     </table>
 
     <div class="billed">
-        <p class="muted">Facturé à</p>
-        <p><strong>{{ document.billedName }}</strong>{% if document.billedCompany %}<br>{{ document.billedCompany }}{% endif %}{% if document.billedAddress ?? null %}<br>{{ document.billedAddress|nl2br }}{% endif %}<br>{{ document.billedEmail }}</p>
+        {% block billed %}
+            <p class="muted">Facturé à</p>
+            <p><strong>{{ document.billedName }}</strong>{% if document.billedCompany %}<br>{{ document.billedCompany }}{% endif %}{% if document.billedAddress ?? null %}<br>{{ document.billedAddress|nl2br }}{% endif %}<br>{{ document.billedEmail }}</p>
+        {% endblock %}
     </div>
 
     <table class="lines">

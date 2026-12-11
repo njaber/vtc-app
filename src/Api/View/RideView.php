@@ -8,6 +8,9 @@ use App\Entity\Ride;
 
 final readonly class RideView
 {
+    /**
+     * @param list<string> $stops
+     */
     private function __construct(
         public int $id,
         public string $reference,
@@ -15,6 +18,7 @@ final readonly class RideView
         public string $statusLabel,
         public string $customer,
         public string $pickupAddress,
+        public array $stops,
         public string $dropoffAddress,
         public \DateTimeImmutable $pickupAt,
         public float $distanceKm,
@@ -27,6 +31,7 @@ final readonly class RideView
         public MoneyView $listPrice,
         public ?string $promoCode,
         public ?string $surcharge,
+        public ?string $waiting,
         public ?DriverView $driver,
         public ?InvoiceView $invoice,
         public ?RatingView $rating,
@@ -48,6 +53,7 @@ final readonly class RideView
             $ride->getStatus()->label(),
             $ride->getCustomer()->getFullName(),
             $ride->getPickupAddress(),
+            $ride->getStops(),
             $ride->getDropoffAddress(),
             $ride->getPickupAt(),
             $ride->getDistanceKm(),
@@ -60,6 +66,7 @@ final readonly class RideView
             MoneyView::of($ride->getListPrice()),
             $ride->getPromoCode()?->getCode(),
             $ride->getTimeSurcharge()?->label(),
+            $ride->getWaitingTime()?->label(),
             null === $driver ? null : DriverView::of($driver, $ride->getVehicle()),
             null === $invoice ? null : InvoiceView::of($invoice),
             null === $rating ? null : RatingView::of($rating),

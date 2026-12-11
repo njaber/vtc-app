@@ -8,6 +8,7 @@ use App\Billing\InvoiceNumberGenerator;
 use App\Repository\CreditNoteRepository;
 use App\Repository\DriverStatementRepository;
 use App\Repository\InvoiceRepository;
+use App\Repository\QuoteRepository;
 use PHPUnit\Framework\TestCase;
 
 final class InvoiceNumberGeneratorTest extends TestCase
@@ -39,6 +40,11 @@ final class InvoiceNumberGeneratorTest extends TestCase
         self::assertSame('R-2026-00008', $this->generator(lastInvoice: 'F-2026-00041')->nextDriverStatement(new \DateTimeImmutable('2026-12-24')));
     }
 
+    public function testQuotesHaveTheirOwnSequence(): void
+    {
+        self::assertSame('D-2026-00001', $this->generator(lastInvoice: 'F-2026-00041')->nextQuote(new \DateTimeImmutable('2026-12-24')));
+    }
+
     private function generator(?string $lastInvoice, ?string $lastCreditNote = null): InvoiceNumberGenerator
     {
         $invoices = $this->createStub(InvoiceRepository::class);
@@ -49,6 +55,9 @@ final class InvoiceNumberGeneratorTest extends TestCase
         $statements = $this->createStub(DriverStatementRepository::class);
         $statements->method('lastNumberForYear')->willReturn('R-2026-00007');
 
-        return new InvoiceNumberGenerator($invoices, $creditNotes, $statements);
+        $quotes = $this->createStub(QuoteRepository::class);
+        $quotes->method('lastNumberForYear')->willReturn(null);
+
+        return new InvoiceNumberGenerator($invoices, $creditNotes, $statements, $quotes);
     }
 }

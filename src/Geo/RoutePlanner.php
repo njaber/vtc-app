@@ -6,5 +6,8 @@ namespace App\Geo;
 
 interface RoutePlanner
 {
-    public function itinerary(string $from, string $to): ?Itinerary;
+    /**
+     * @param list<string> $via
+     */
+    public function itinerary(string $from, string $to, array $via = []): ?Itinerary;
 }

@@ -1,0 +1,44 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Devis{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Devis</h1>
+        <a class="btn btn--primary" href="{{ path('quote_new') }}">Nouveau devis</a>
+    </header>
+
+    <nav class="tabs" aria-label="Filtrer par statut">
+        <a href="{{ path('quote_index') }}" class="{{ currentStatus is null ? 'is-active' }}">Tous</a>
+        {% for status in statuses %}
+            <a href="{{ path('quote_index', {statut: status.value}) }}" class="{{ currentStatus == status ? 'is-active' }}">{{ status.label }}</a>
+        {% endfor %}
+    </nav>
+
+    <div class="card">
+        {% if quotes is empty %}
+            <p class="empty">Aucun devis.</p>
+        {% else %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr><th>Numéro</th><th>Émis le</th><th>Pour</th><th>Trajet</th><th>Prise en charge</th><th>Statut</th><th class="num">Montant</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for quote in quotes %}
+                            <tr>
+                                <td><a href="{{ path('quote_show', {id: quote.id}) }}">{{ quote.number }}</a></td>
+                                <td class="nowrap">{{ quote.issuedAt|date('d/m/Y') }}</td>
+                                <td>{{ quote.fullName }}{% if quote.company %} <span class="muted">· {{ quote.company }}</span>{% endif %}</td>
+                                <td class="route">{{ quote.pickupAddress }} <span class="muted">→</span> {{ quote.dropoffAddress }}</td>
+                                <td class="nowrap">{{ quote.pickupAt|date('d/m/Y H:i') }}</td>
+                                <td>{{ include('admin/quote/_status.html.twig', {status: quote.statusOn(now)}) }}</td>
+                                <td class="num nowrap">{{ quote.totalIncludingTax.format }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

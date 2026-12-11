@@ -34,7 +34,7 @@ final readonly class Geoplateforme implements AddressSearch, RoutePlanner
         return $this->cached('search', $query.'|'.$limit, fn () => $this->search($query, $limit, autocomplete: true));
     }
 
-    public function itinerary(string $from, string $to): ?Itinerary
+    public function itinerary(string $from, string $to, array $via = []): ?Itinerary
     {
         $origin = $this->locate($from);
         $destination = $this->locate($to);
@@ -42,12 +42,23 @@ final readonly class Geoplateforme implements AddressSearch, RoutePlanner
             return null;
         }
 
-        $route = $this->cached('route', $origin->coordinates.'|'.$destination->coordinates, fn () => $this->route($origin->coordinates, $destination->coordinates));
+        $stops = [];
+        foreach ($via as $address) {
+            $stop = $this->locate($address);
+            if (null === $stop) {
+                return null;
+            }
+            $stops[] = $stop;
+        }
+        $intermediates = array_map(static fn (Place $stop) => $stop->coordinates, $stops);
+
+        $key = implode('|', [$origin->coordinates, ...$intermediates, $destination->coordinates]);
+        $route = $this->cached('route', $key, fn () => $this->route($origin->coordinates, $destination->coordinates, $intermediates));
         if (null === $route) {
             return null;
         }
 
-        return new Itinerary($origin, $destination, $route['distanceKm'], $route['durationMinutes']);
+        return new Itinerary($origin, $destination, $route['distanceKm'], $route['durationMinutes'], $stops);
     }
 
     private function locate(string $address): ?Place
@@ -84,11 +95,13 @@ final readonly class Geoplateforme implements AddressSearch, RoutePlanner
     }
 
     /**
+     * @param list<Coordinates> $intermediates
+     *
      * @return array{distanceKm: float, durationMinutes: int}|null
      */
-    private function route(Coordinates $from, Coordinates $to): ?array
+    private function route(Coordinates $from, Coordinates $to, array $intermediates = []): ?array
     {
-        $data = $this->get('/navigation/itineraire', [
+        $query = [
             'resource' => 'bdtopo-osrm',
             'profile' => 'car',
             'optimization' => 'fastest',
@@ -97,7 +110,12 @@ final readonly class Geoplateforme implements AddressSearch, RoutePlanner
             'distanceUnit' => 'kilometer',
             'timeUnit' => 'minute',
             'getSteps' => 'false',
-        ]);
+        ];
+        if ([] !== $intermediates) {
+            $query['intermediates'] = implode('|', array_map(strval(...), $intermediates));
+        }
+
+        $data = $this->get('/navigation/itineraire', $query);
 
         $distance = $data['distance'] ?? null;
         $duration = $data['duration'] ?? null;

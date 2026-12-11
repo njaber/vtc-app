@@ -132,7 +132,7 @@ final class RideController extends AbstractController
     {
         $this->denyUnlessValidRideToken($request);
 
-        return $this->applyTransition(fn () => $this->workflow->complete($ride), 'Course terminée, facture émise.', 'ride_show', ['id' => $ride->getId()]);
+        return $this->applyTransition(fn () => $this->workflow->complete($ride, $request->getPayload()->getInt('waiting_minutes')), 'Course terminée, facture émise.', 'ride_show', ['id' => $ride->getId()]);
     }
 
     #[Route('/{id}/annuler', name: 'ride_cancel', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]

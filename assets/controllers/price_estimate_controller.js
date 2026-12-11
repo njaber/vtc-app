@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 
 export default class extends Controller {
-    static targets = ['distance', 'airport', 'category', 'pickupAt', 'code', 'output', 'detail'];
+    static targets = ['distance', 'airport', 'category', 'pickupAt', 'code', 'stop', 'output', 'detail'];
     static values = { url: String };
 
     connect() {
@@ -36,6 +36,10 @@ export default class extends Controller {
         if (this.hasPickupAtTarget && this.pickupAtTarget.value !== '') {
             params.set('pickupAt', this.pickupAtTarget.value);
         }
+        const stops = this.stopTargets.filter((input) => input.value.trim() !== '').length;
+        if (stops > 0) {
+            params.set('stops', String(stops));
+        }
         if (this.hasCodeTarget && this.codeTarget.value.trim() !== '') {
             params.set('code', this.codeTarget.value.trim());
         }
@@ -52,6 +56,9 @@ export default class extends Controller {
             }
 
             const details = [];
+            if (data.stops > 0) {
+                details.push(`${data.stops} arrêt${data.stops > 1 ? 's' : ''} inclus`);
+            }
             if (data.surcharge) {
                 details.push(data.surcharge.label);
             }

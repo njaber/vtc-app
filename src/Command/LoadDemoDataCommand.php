@@ -14,17 +14,25 @@ use App\Booking\RideBooker;
 use App\Booking\RideBooking;
 use App\Booking\RideSeriesRequest;
 use App\Booking\RideWorkflow;
+use App\Dispatch\Unavailabilities;
+use App\Dispatch\UnavailabilityRequest;
 use App\Entity\BusinessAccount;
 use App\Entity\Customer;
 use App\Entity\Driver;
+use App\Entity\DriverDocument;
+use App\Entity\DriverDocumentType;
 use App\Entity\Invoice;
 use App\Entity\PaymentMethod;
 use App\Entity\PromoCode;
+use App\Entity\Quote;
 use App\Entity\Ride;
 use App\Entity\User;
 use App\Entity\Vehicle;
 use App\Entity\VehicleCategory;
 use App\Payroll\DriverStatements;
+use App\Quoting\QuoteIssuer;
+use App\Quoting\QuoteRequest;
+use App\Quoting\QuoteResponses;
 use App\Rating\RideRater;
 use App\Security\AccountProvisioner;
 use Doctrine\ORM\EntityManagerInterface;
@@ -59,6 +67,9 @@ final readonly class LoadDemoDataCommand
         private RideRater $rater,
         private DriverStatements $payroll,
         private RecurringRides $recurringRides,
+        private Unavailabilities $unavailabilities,
+        private QuoteIssuer $quotes,
+        private QuoteResponses $quoteResponses,
         #[Autowire('%kernel.environment%')]
         private string $environment,
     ) {
@@ -111,6 +122,7 @@ final readonly class LoadDemoDataCommand
             ['Sarah', 'Petit', 'sarah.petit@example.com', '06 44 55 66 77', 'VTC-093-1004', ['Mercedes Classe V', 'GD-404-GH', VehicleCategory::Van], true],
         ]);
         $this->vehicle('Peugeot 508', 'GE-505-IJ', VehicleCategory::Standard);
+        $drivers[3]->getDocument(DriverDocumentType::Insurance)?->renew(new \DateTimeImmutable('+20 days'), null, new \DateTimeImmutable());
 
         $this->entityManager->flush();
 
@@ -129,19 +141,20 @@ final readonly class LoadDemoDataCommand
             [4, '10 rue du Commerce, Melun', 'Gare de Marne-la-Vallée Chessy', '+4 days 17:45', 41.7, false, 4, VehicleCategory::Standard],
             [0, 'Gare Montparnasse, Paris', '8 rue Oberkampf, Paris', '+1 hour', 5.2, false, 1, VehicleCategory::Business],
             [0, 'Gare de l\'Est, Paris', 'Stade de France, Saint-Denis', '+20 minutes', 9.8, false, 3, VehicleCategory::Standard],
+            [3, 'Gare du Nord, Paris', 'Aéroport Paris-Charles de Gaulle', '+2 days 07:30', 31.5, true, 2, VehicleCategory::Standard, null, ['Place de la République, Paris']],
         ];
 
         $rides = [];
         foreach ($trips as $trip) {
             [$c, $from, $to, $when, $km, $airport, $pax, $category] = $trip;
-            $rides[] = $this->book($customers[$c], $from, $to, $when, $km, $airport, $pax, $category, $trip[8] ?? null);
+            $rides[] = $this->book($customers[$c], $from, $to, $when, $km, $airport, $pax, $category, $trip[8] ?? null, $trip[9] ?? []);
         }
 
         $this->workflow->assign($rides[0], $drivers[0]);
         $this->workflow->assign($rides[1], $drivers[1]);
         $this->workflow->assign($rides[5], $drivers[1]);
         $this->workflow->start($rides[5]);
-        $this->workflow->complete($rides[5]);
+        $this->workflow->complete($rides[5], waitingMinutes: 12);
         $this->workflow->cancel($rides[4]);
         $this->workflow->assign($rides[6], $drivers[0]);
         $this->workflow->start($rides[6]);
@@ -155,6 +168,15 @@ final readonly class LoadDemoDataCommand
         $commute->startsOn = new \DateTimeImmutable('+2 days');
         $commute->notes = 'Trajet domicile-bureau';
         $this->recurringRides->create($customers[0], $commute);
+
+        $holidays = UnavailabilityRequest::wholeDay(new \DateTimeImmutable('monday next week'));
+        $holidays->endsAt = $holidays->startsAt?->modify('+3 days');
+        $holidays->reason = 'Congés';
+        $this->unavailabilities->declare($drivers[3], $holidays);
+
+        $this->quote(null, ['Paul', 'Durand', 'paul.durand@example.com', '06 98 76 54 32', 'Durand Événements'], 'Place de la Concorde, Paris', 'Château de Versailles', '+10 days 18:30', 22.4, VehicleCategory::Van, 7, ['Tour Eiffel, Paris']);
+        $accepted = $this->quote($customers[4], null, '10 rue du Commerce, Melun', 'Aéroport Paris-Orly', '+6 days 05:45', 38.9, VehicleCategory::Business, 2);
+        $this->quoteResponses->accept($accepted);
 
         $io->success('Données de démonstration chargées.');
         $io->table(['Profil', 'E-mail', 'Mot de passe'], [
@@ -289,11 +311,14 @@ final readonly class LoadDemoDataCommand
     private function purge(): void
     {
         $connection = $this->entityManager->getConnection();
-        $connection->executeStatement('TRUNCATE api_token, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
+        $connection->executeStatement('TRUNCATE api_token, driver_document, driver_unavailability, quote, payment, promo_code, driver_statement, ride_series, credit_note, invoice, ride, "user", customer, business_account, driver, vehicle, messenger_messages RESTART IDENTITY CASCADE');
         $this->entityManager->clear();
     }
 
-    private function book(Customer $customer, string $from, string $to, string $when, float $km, bool $airport, int $passengers, VehicleCategory $category, ?string $promoCode = null): Ride
+    /**
+     * @param list<string> $stops
+     */
+    private function book(Customer $customer, string $from, string $to, string $when, float $km, bool $airport, int $passengers, VehicleCategory $category, ?string $promoCode = null, array $stops = []): Ride
     {
         $booking = new RideBooking();
         $booking->customer = $customer;
@@ -305,8 +330,31 @@ final readonly class LoadDemoDataCommand
         $booking->passengers = $passengers;
         $booking->vehicleCategory = $category;
         $booking->promoCode = $promoCode;
+        $booking->stops = $stops;
 
         return $this->booker->book($booking);
+    }
+
+    /**
+     * @param array{string, string, string, string, ?string}|null $prospect
+     * @param list<string>                                        $stops
+     */
+    private function quote(?Customer $customer, ?array $prospect, string $from, string $to, string $when, float $km, VehicleCategory $category, int $passengers, array $stops = []): Quote
+    {
+        $request = new QuoteRequest();
+        $request->customer = $customer;
+        if (null !== $prospect) {
+            [$request->firstName, $request->lastName, $request->email, $request->phone, $request->company] = $prospect;
+        }
+        $request->pickupAddress = $from;
+        $request->stops = $stops;
+        $request->dropoffAddress = $to;
+        $request->pickupAt = new \DateTimeImmutable($when);
+        $request->distanceKm = $km;
+        $request->vehicleCategory = $category;
+        $request->passengers = $passengers;
+
+        return $this->quotes->issue($request);
     }
 
     /**
@@ -340,6 +388,9 @@ final readonly class LoadDemoDataCommand
         $driver->setVtcCardNumber($card);
         $driver->setVehicle($this->vehicle(...$vehicle));
         $driver->setActive($active);
+        foreach (DriverDocumentType::cases() as $type) {
+            new DriverDocument($driver, $type, new \DateTimeImmutable('+2 years')->modify('last day of december'), null, new \DateTimeImmutable());
+        }
         $this->entityManager->persist($driver);
 
         return $driver;

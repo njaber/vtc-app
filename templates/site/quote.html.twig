@@ -1,0 +1,32 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block title %}Devis {{ quote.number }}{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Devis {{ quote.number }} {{ include('admin/quote/_status.html.twig') }}</h1>
+        <a class="btn" href="{{ pdfUrl }}" data-turbo="false">Télécharger le PDF</a>
+    </header>
+
+    <section class="card card--narrow">
+        <p>Bonjour {{ quote.fullName }}, voici le détail du trajet proposé par {{ company.name }}.</p>
+        {{ include('_quote_details.html.twig') }}
+
+        {% if open %}
+            <div class="actions">
+                <form method="post" action="{{ acceptUrl }}" class="inline-form" data-turbo-confirm="Accepter ce devis et réserver la course ?">
+                    <input type="hidden" name="_token" value="{{ csrf_token('quote-response') }}" data-controller="csrf-protection">
+                    <button type="submit" class="btn btn--primary">Accepter et réserver</button>
+                </form>
+                <form method="post" action="{{ declineUrl }}" class="inline-form" data-turbo-confirm="Refuser ce devis ?">
+                    <input type="hidden" name="_token" value="{{ csrf_token('quote-response') }}" data-controller="csrf-protection">
+                    <button type="submit" class="btn btn--ghost">Refuser</button>
+                </form>
+            </div>
+        {% elseif status.value == 'accepted' %}
+            <p>Vous avez accepté ce devis le {{ quote.closedAt|date('d/m/Y à H:i') }} : votre course {{ quote.ride ? quote.ride.reference }} est réservée.</p>
+        {% else %}
+            <p class="muted">Ce devis ne peut plus être accepté. Contactez-nous à {{ company.email }} pour un nouveau devis.</p>
+        {% endif %}
+    </section>
+{% endblock %}

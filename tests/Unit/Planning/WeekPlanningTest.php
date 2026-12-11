@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Planning;
 
+use App\Entity\DriverUnavailability;
 use App\Planning\WeekPlanning;
 use App\Tests\Unit\RideFactory;
 use PHPUnit\Framework\TestCase;
@@ -56,5 +57,18 @@ final class WeekPlanningTest extends TestCase
         $planning = WeekPlanning::build(new \DateTimeImmutable('2026-12-22'), [$inactive], []);
 
         self::assertCount(1, $planning->rows);
+    }
+
+    public function testUnavailabilitiesAreShownOnEachDayTheyCover(): void
+    {
+        $robert = RideFactory::driver(lastName: 'Robert');
+        $holidays = new DriverUnavailability($robert, new \DateTimeImmutable('2026-12-23 14:00'), new \DateTimeImmutable('2026-12-25 00:00'), 'Congés', new \DateTimeImmutable());
+
+        $row = WeekPlanning::build(new \DateTimeImmutable('2026-12-22'), [$robert], [], [$holidays])->rows[1];
+
+        self::assertSame([], $row->absencesOn(new \DateTimeImmutable('2026-12-22')));
+        self::assertSame([$holidays], $row->absencesOn(new \DateTimeImmutable('2026-12-23')));
+        self::assertSame([$holidays], $row->absencesOn(new \DateTimeImmutable('2026-12-24')));
+        self::assertSame([], $row->absencesOn(new \DateTimeImmutable('2026-12-25')));
     }
 }

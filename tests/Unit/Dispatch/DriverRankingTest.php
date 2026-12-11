@@ -8,6 +8,8 @@ use App\Booking\RideMarkingStore;
 use App\Dispatch\DriverCandidate;
 use App\Dispatch\DriverRanking;
 use App\Entity\Driver;
+use App\Entity\DriverDocumentType;
+use App\Entity\DriverUnavailability;
 use App\Entity\Ride;
 use App\Entity\VehicleCategory;
 use App\Pricing\Trip;
@@ -63,6 +65,23 @@ final class DriverRankingTest extends TestCase
             new DriverCandidate(RideFactory::driver(category: VehicleCategory::Van), [], null),
             new DriverCandidate(RideFactory::driver(active: false), [], null),
         ]));
+    }
+
+    public function testAbsentDriversAndDriversWithExpiredDocumentsAreLeftOut(): void
+    {
+        $ride = self::ride('14:00', 'Paris', 'Orly');
+        $onLeave = RideFactory::driver(lastName: 'Congé');
+        $backAtThree = RideFactory::driver(lastName: 'Retour');
+        $expired = RideFactory::driver(lastName: 'Périmé');
+        $expired->getDocument(DriverDocumentType::DrivingLicence)?->renew(new \DateTimeImmutable('2026-12-01'), null, new \DateTimeImmutable('2026-01-01'));
+
+        $suggestions = DriverRanking::rank($ride, [
+            new DriverCandidate($onLeave, [], null, [new DriverUnavailability($onLeave, new \DateTimeImmutable('2026-12-24 15:00'), new \DateTimeImmutable('2026-12-26'), null, new \DateTimeImmutable())]),
+            new DriverCandidate($backAtThree, [], null, [new DriverUnavailability($backAtThree, new \DateTimeImmutable('2026-12-24 08:00'), new \DateTimeImmutable('2026-12-24 14:00'), null, new \DateTimeImmutable())]),
+            new DriverCandidate($expired, [], null),
+        ]);
+
+        self::assertSame(['Retour'], array_map(static fn ($s) => $s->driver->getLastName(), $suggestions));
     }
 
     public function testAreaIsTheLocalityWithoutPostcode(): void

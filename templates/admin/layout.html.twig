@@ -8,6 +8,7 @@
             <nav class="nav">
                 <a href="{{ path('app_dashboard') }}" class="{{ route == 'app_dashboard' ? 'is-active' }}">Tableau de bord</a>
                 <a href="{{ path('ride_index') }}" class="{{ route starts with 'ride_' ? 'is-active' }}">Courses</a>
+                <a href="{{ path('quote_index') }}" class="{{ route starts with 'quote_' ? 'is-active' }}">Devis</a>
                 <a href="{{ path('planning_index') }}" class="{{ route == 'planning_index' ? 'is-active' }}">Planning</a>
                 <a href="{{ path('customer_index') }}" class="{{ route starts with 'customer_' ? 'is-active' }}">Clients</a>
                 <a href="{{ path('business_account_index') }}" class="{{ route starts with 'business_account_' ? 'is-active' }}">Entreprises</a>

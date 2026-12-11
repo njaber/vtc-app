@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Dispatch;
 
 use App\Booking\RideWorkflow;
+use App\Entity\DriverUnavailability;
 use App\Entity\Ride;
 use App\Entity\RideStatus;
 
@@ -26,6 +27,13 @@ final class DriverRanking
         $suggestions = [];
         foreach ($candidates as $candidate) {
             if ($candidate->driver->getVehicle()?->getCategory() !== $ride->getVehicleCategory() || !$candidate->driver->isActive()) {
+                continue;
+            }
+            if ([] !== $candidate->driver->documentIssuesOn($ride->getPickupAt())) {
+                continue;
+            }
+            $slotEnd = $ride->getPickupAt()->add(new \DateInterval(RideWorkflow::DRIVER_MARGIN));
+            if (array_any($candidate->unavailabilities, static fn (DriverUnavailability $absence) => $absence->overlaps($ride->getPickupAt(), $slotEnd))) {
                 continue;
             }
 

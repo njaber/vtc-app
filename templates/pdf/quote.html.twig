@@ -1,0 +1,35 @@
+{% extends 'pdf/layout.html.twig' %}
+
+{% set document = quote %}
+
+{% block document_title %}Devis{% endblock %}
+{% block issued_suffix %}{% endblock %}
+{% block sign %}{% endblock %}
+{% block meta %}<br>Valable jusqu'au {{ quote.validUntil|date('d/m/Y à H:i') }}{% endblock %}
+
+{% block billed %}
+    <p class="muted">Établi pour</p>
+    <p><strong>{{ quote.fullName }}</strong>{% if quote.company %}<br>{{ quote.company }}{% endif %}<br>{{ quote.email }}<br>{{ quote.phone }}</p>
+{% endblock %}
+
+{% block lines %}
+    <tr>
+        <td>
+            Transport de personnes en {{ quote.vehicleCategory.label|lower }}, le {{ quote.pickupAt|date('d/m/Y à H:i') }}<br>
+            <span class="muted">
+                Départ : {{ quote.pickupAddress }}<br>
+                {% for stop in quote.stops %}Arrêt {{ loop.index }} : {{ stop }}<br>{% endfor %}
+                Arrivée : {{ quote.dropoffAddress }}<br>
+                {{ quote.distanceKm|number_format(1, ',', ' ') }} km · {{ quote.passengers }} passager{{ quote.passengers > 1 ? 's' }}{% if quote.toAirport %} · forfait aéroport{% endif %}{% if quote.timeSurcharge %} · {{ quote.timeSurcharge.label|lower }}{% endif %}
+            </span>
+        </td>
+        <td class="right">{{ quote.totalIncludingTax.format }}</td>
+    </tr>
+{% endblock %}
+
+{% block terms %}
+    <p class="terms">
+        Prix ferme pour le trajet décrit, à la date et à l'heure indiquées. L'attente sur place au-delà du temps offert et les arrêts non prévus sont facturés en sus.
+        Le devis s'accepte en ligne depuis le lien reçu par e-mail ; l'acceptation vaut réservation.
+    </p>
+{% endblock %}

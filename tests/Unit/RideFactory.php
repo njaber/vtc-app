@@ -7,6 +7,8 @@ namespace App\Tests\Unit;
 use App\Booking\RideMarkingStore;
 use App\Entity\Customer;
 use App\Entity\Driver;
+use App\Entity\DriverDocument;
+use App\Entity\DriverDocumentType;
 use App\Entity\PromoCode;
 use App\Entity\Ride;
 use App\Entity\RideStatus;
@@ -45,6 +47,9 @@ final class RideFactory
         $driver->setFirstName('Nicolas');
         $driver->setLastName($lastName);
         $driver->setActive($active);
+        foreach (DriverDocumentType::cases() as $type) {
+            new DriverDocument($driver, $type, new \DateTimeImmutable('2030-12-31'), null, new \DateTimeImmutable('2026-01-01'));
+        }
 
         return $driver;
     }

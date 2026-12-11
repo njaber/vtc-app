@@ -2,6 +2,9 @@
     <tr><td style="padding:6px 0;color:#6b7280;width:150px;">Course</td><td style="padding:6px 0;"><strong>{{ ride.reference }}</strong></td></tr>
     <tr><td style="padding:6px 0;color:#6b7280;">Prise en charge</td><td style="padding:6px 0;">{{ ride.pickupAt|date('d/m/Y à H:i') }}</td></tr>
     <tr><td style="padding:6px 0;color:#6b7280;">Départ</td><td style="padding:6px 0;">{{ ride.pickupAddress }}</td></tr>
+    {% for stop in ride.stops %}
+        <tr><td style="padding:6px 0;color:#6b7280;">Arrêt {{ loop.index }}</td><td style="padding:6px 0;">{{ stop }}</td></tr>
+    {% endfor %}
     <tr><td style="padding:6px 0;color:#6b7280;">Destination</td><td style="padding:6px 0;">{{ ride.dropoffAddress }}</td></tr>
     <tr><td style="padding:6px 0;color:#6b7280;">Gamme</td><td style="padding:6px 0;">{{ ride.vehicleCategory.label }}</td></tr>
     <tr><td style="padding:6px 0;color:#6b7280;">Passagers</td><td style="padding:6px 0;">{{ ride.passengers }}</td></tr>

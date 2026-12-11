@@ -1,0 +1,38 @@
+{% import '_macros.html.twig' as ui %}
+<section class="card">
+    <h2>Périodes à venir</h2>
+    {% if unavailabilities is empty %}
+        <p class="empty">Aucune indisponibilité déclarée.</p>
+    {% else %}
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Du</th><th>Au</th><th>Motif</th><th></th></tr></thead>
+                <tbody>
+                    {% for unavailability in unavailabilities %}
+                        <tr>
+                            <td class="nowrap">{{ unavailability.startsAt|date('d/m/Y H:i') }}</td>
+                            <td class="nowrap">{{ unavailability.endsAt|date('d/m/Y H:i') }}</td>
+                            <td>{{ unavailability.reason ?? '—' }}</td>
+                            <td class="num">{{ ui.post_button(path(delete_route, {id: unavailability.id}), 'Supprimer', 'delete', 'btn btn--small btn--danger', 'Supprimer cette indisponibilité ?') }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+</section>
+
+<section class="card card--narrow">
+    <h2>Déclarer une indisponibilité</h2>
+    {{ form_start(form) }}
+        {{ form_errors(form) }}
+        <div class="grid-2">
+            {{ form_row(form.startsAt) }}
+            {{ form_row(form.endsAt) }}
+        </div>
+        {{ form_row(form.reason) }}
+        <div class="actions">
+            <button class="btn btn--primary" type="submit">Enregistrer</button>
+        </div>
+    {{ form_end(form) }}
+</section>

@@ -11,15 +11,19 @@ use App\Booking\Event\RideAssigned;
 use App\Booking\Event\RideBooked;
 use App\Booking\Event\RideCancelled;
 use App\Booking\Event\RideReminderDue;
+use App\Compliance\Event\DriverDocumentExpiring;
 use App\Entity\Ride;
 use App\Notification\Message\AccountEmailType;
 use App\Notification\Message\RideNotificationType;
 use App\Notification\Message\SendAccountEmail;
 use App\Notification\Message\SendCreditNote;
+use App\Notification\Message\SendDriverDocumentAlert;
 use App\Notification\Message\SendDriverStatement;
 use App\Notification\Message\SendInvoice;
+use App\Notification\Message\SendQuote;
 use App\Notification\Message\SendRideNotification;
 use App\Payroll\Event\DriverStatementIssued;
+use App\Quoting\Event\QuoteIssued;
 use App\Rating\Event\RatingRequestDue;
 use App\Security\Event\CustomerRegistered;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -61,9 +65,21 @@ final readonly class QueueNotifications
     }
 
     #[AsEventListener]
+    public function onQuoteIssued(QuoteIssued $event): void
+    {
+        $this->bus->dispatch(new SendQuote((int) $event->quote->getId()));
+    }
+
+    #[AsEventListener]
     public function onDriverStatementIssued(DriverStatementIssued $event): void
     {
         $this->bus->dispatch(new SendDriverStatement((int) $event->statement->getId()));
+    }
+
+    #[AsEventListener]
+    public function onDriverDocumentExpiring(DriverDocumentExpiring $event): void
+    {
+        $this->bus->dispatch(new SendDriverDocumentAlert((int) $event->document->getId()));
     }
 
     #[AsEventListener]

@@ -1,0 +1,12 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block title %}Mes indisponibilités{% endblock %}
+
+{% block content %}
+    <header class="page-header">
+        <h1>Mes indisponibilités</h1>
+        <a class="btn" href="{{ path('driver_area_index') }}">Mes courses</a>
+    </header>
+    <p class="muted">Déclarez vos congés et absences : aucune course ne vous sera affectée pendant ces périodes.</p>
+    {{ include('_unavailabilities.html.twig', {delete_route: 'driver_area_unavailability_delete'}) }}
+{% endblock %}

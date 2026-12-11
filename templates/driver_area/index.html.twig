@@ -6,9 +6,22 @@
 {% block content %}
     <header class="page-header">
         <h1>Bonjour {{ driver.firstName }}</h1>
-        <a class="btn" href="{{ path('driver_area_statements') }}">Mes relevés</a>
+        <nav class="actions">
+            <a class="btn" href="{{ path('driver_area_statements') }}">Mes relevés</a>
+            <a class="btn" href="{{ path('driver_area_documents') }}">Mes documents</a>
+            <a class="btn" href="{{ path('driver_area_unavailabilities') }}">Mes indisponibilités</a>
+        </nav>
         {% if rating %}<p>Votre note moyenne : {{ ui.stars(rating.average) }} {{ rating.average|number_format(1, ',') }} / 5 <span class="muted">({{ rating.count }} avis)</span></p>{% endif %}
     </header>
+
+    {% if documentWarnings is not empty %}
+        <div class="flash flash--error">
+            {% for item in documentWarnings %}
+                {{ item.type.label }} : {{ item.status.label|lower }}{% if item.document %} ({{ item.document.expiresOn|date('d/m/Y') }}){% endif %}.
+            {% endfor %}
+            <a href="{{ path('driver_area_documents') }}">Voir mes documents</a>
+        </div>
+    {% endif %}
 
     <section class="card">
         <h2>À venir et en cours</h2>

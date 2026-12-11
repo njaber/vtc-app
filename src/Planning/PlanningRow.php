@@ -5,24 +5,28 @@ declare(strict_types=1);
 namespace App\Planning;
 
 use App\Entity\Driver;
+use App\Entity\DriverUnavailability;
 use App\Entity\Ride;
 
 final readonly class PlanningRow
 {
     /**
-     * @param array<string, list<Ride>> $cells rides by day (Y-m-d)
+     * @param array<string, list<Ride>>                 $cells    rides by day (Y-m-d)
+     * @param array<string, list<DriverUnavailability>> $absences by day (Y-m-d)
      */
     private function __construct(
         public ?Driver $driver,
         public array $cells,
+        public array $absences,
     ) {
     }
 
     /**
-     * @param list<\DateTimeImmutable> $days
-     * @param list<Ride>               $rides
+     * @param list<\DateTimeImmutable>   $days
+     * @param list<Ride>                 $rides
+     * @param list<DriverUnavailability> $unavailabilities
      */
-    public static function of(?Driver $driver, array $days, array $rides): self
+    public static function of(?Driver $driver, array $days, array $rides, array $unavailabilities = []): self
     {
         $cells = [];
         foreach ($days as $day) {
@@ -35,7 +39,20 @@ final readonly class PlanningRow
             }
         }
 
-        return new self($driver, $cells);
+        $absences = [];
+        foreach ($days as $day) {
+            $absences[$day->format('Y-m-d')] = array_values(array_filter($unavailabilities, static fn (DriverUnavailability $u) => $u->overlapsDay($day)));
+        }
+
+        return new self($driver, $cells, $absences);
+    }
+
+    /**
+     * @return list<DriverUnavailability>
+     */
+    public function absencesOn(\DateTimeImmutable $day): array
+    {
+        return $this->absences[$day->format('Y-m-d')] ?? [];
     }
 
     /**

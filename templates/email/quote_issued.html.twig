@@ -1,0 +1,18 @@
+{% extends 'email/layout.html.twig' %}
+
+{% block content %}
+    <p>Bonjour {{ quote.fullName }},</p>
+    <p>Voici notre devis <strong>{{ quote.number }}</strong> pour votre trajet du {{ quote.pickupAt|date('d/m/Y à H:i') }} :</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:16px 0;border-collapse:collapse;font-size:14px;">
+        <tr><td style="padding:6px 0;color:#6b7280;width:150px;">Départ</td><td style="padding:6px 0;">{{ quote.pickupAddress }}</td></tr>
+        {% for stop in quote.stops %}
+            <tr><td style="padding:6px 0;color:#6b7280;">Arrêt {{ loop.index }}</td><td style="padding:6px 0;">{{ stop }}</td></tr>
+        {% endfor %}
+        <tr><td style="padding:6px 0;color:#6b7280;">Destination</td><td style="padding:6px 0;">{{ quote.dropoffAddress }}</td></tr>
+        <tr><td style="padding:6px 0;color:#6b7280;">Gamme</td><td style="padding:6px 0;">{{ quote.vehicleCategory.label }}, {{ quote.passengers }} passager{{ quote.passengers > 1 ? 's' }}</td></tr>
+        <tr><td style="padding:6px 0;color:#6b7280;">Prix TTC</td><td style="padding:6px 0;"><strong>{{ quote.totalIncludingTax.format }}</strong></td></tr>
+    </table>
+    <p>Ce devis est valable jusqu'au {{ quote.validUntil|date('d/m/Y à H:i') }}. Acceptez-le en un clic pour réserver votre course :</p>
+    {{ include('email/_button.html.twig', {url: responseUrl, label: 'Voir et accepter le devis'}) }}
+    <p style="color:#6b7280;font-size:13px;">Le devis est joint au format PDF.</p>
+{% endblock %}

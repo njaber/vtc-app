@@ -7,6 +7,7 @@
     <header class="page-header">
         <h1>{{ driver.fullName }} <span class="badge {{ driver.active ? 'badge--completed' : 'badge--cancelled' }}">{{ driver.active ? 'Actif' : 'Inactif' }}</span></h1>
         <div class="actions">
+            <a class="btn" href="{{ path('driver_unavailability_index', {id: driver.id}) }}">Indisponibilités</a>
             <a class="btn" href="{{ path('driver_edit', {id: driver.id}) }}">Modifier</a>
             {{ ui.post_button(path('driver_toggle', {id: driver.id}), driver.active ? 'Désactiver' : 'Réactiver', 'toggle', driver.active ? 'btn btn--danger' : 'btn') }}
         </div>
@@ -20,6 +21,15 @@
             <dt>Note moyenne</dt><dd>{% if rating %}{{ ui.stars(rating.average) }} {{ rating.average|number_format(1, ',') }} / 5 <span class="muted">({{ rating.count }} avis)</span>{% else %}<span class="muted">Aucun avis</span>{% endif %}</dd>
             <dt>Véhicule</dt><dd>{% if driver.vehicle %}{{ driver.vehicle.model }} · <span class="mono">{{ driver.vehicle.licensePlate }}</span> · {{ driver.vehicle.category.label }}{% else %}<span class="muted">Aucun</span>{% endif %}</dd>
         </dl>
+    </section>
+
+    <section class="card">
+        <h2>Documents <a class="btn btn--small" href="{{ path('driver_document_index', {id: driver.id}) }}">Gérer</a></h2>
+        <ul class="inline-list">
+            {% for item in checklist %}
+                <li>{{ item.type.label }} <span class="badge badge--document-{{ item.status.value }}">{{ item.status.label }}{% if item.document %} · {{ item.document.expiresOn|date('d/m/Y') }}{% endif %}</span></li>
+            {% endfor %}
+        </ul>
     </section>
 
     {% if reviews is not empty %}

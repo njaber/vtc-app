@@ -1,0 +1,13 @@
+<dl class="details">
+    <dt>Prise en charge</dt><dd>{{ quote.pickupAt|date('d/m/Y à H:i') }}</dd>
+    <dt>Départ</dt><dd>{{ quote.pickupAddress }}</dd>
+    {% for stop in quote.stops %}<dt>{{ loop.first ? 'Arrêts' : '' }}</dt><dd>{{ loop.index }}. {{ stop }}</dd>{% endfor %}
+    <dt>Destination</dt><dd>{{ quote.dropoffAddress }}</dd>
+    <dt>Distance</dt><dd>{{ quote.distanceKm|number_format(1, ',', ' ') }} km</dd>
+    <dt>Gamme</dt><dd>{{ quote.vehicleCategory.label }}</dd>
+    <dt>Passagers</dt><dd>{{ quote.passengers }}</dd>
+    {% if quote.timeSurcharge %}<dt>Majoration</dt><dd>{{ quote.timeSurcharge.label }}</dd>{% endif %}
+    {% if quote.notes %}<dt>Remarques</dt><dd>{{ quote.notes|nl2br }}</dd>{% endif %}
+    <dt>Prix TTC</dt><dd><strong>{{ quote.totalIncludingTax.format }}</strong> {{ quote.toAirport ? '(forfait aéroport)' : '' }} <span class="muted">dont TVA {{ quote.vatRate }} % : {{ quote.vatAmount.format }}</span></dd>
+    <dt>Valable jusqu'au</dt><dd>{{ quote.validUntil|date('d/m/Y à H:i') }}</dd>
+</dl>

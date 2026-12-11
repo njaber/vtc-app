@@ -9,6 +9,14 @@
     </form>
 {% endmacro %}
 
+{% macro complete_form(url, label, confirm = null) %}
+    <form method="post" action="{{ url }}" class="inline-form complete-form"{% if confirm %} data-turbo-confirm="{{ confirm }}"{% endif %}>
+        <input type="hidden" name="_token" value="{{ csrf_token('ride-action') }}" data-controller="csrf-protection">
+        <label class="complete-form__waiting">Attente <input type="number" name="waiting_minutes" value="0" min="0" max="{{ constant('App\\Pricing\\WaitingCharges::MAX_MINUTES') }}" inputmode="numeric"> min</label>
+        <button type="submit" class="btn btn--primary">{{ label }}</button>
+    </form>
+{% endmacro %}
+
 {% macro ride_table(rides, show_customer = true, show_driver = true, route = 'ride_show') %}
     {% if rides is empty %}
         <p class="empty">Aucune course.</p>
@@ -32,7 +40,7 @@
                             <td><a href="{{ path(route, {id: ride.id}) }}">{{ ride.reference }}</a></td>
                             <td class="nowrap">{{ ride.pickupAt|date('d/m/Y H:i') }}</td>
                             {% if show_customer %}<td>{{ ride.customer.fullName }}</td>{% endif %}
-                            <td class="route">{{ ride.pickupAddress }} <span class="muted">→</span> {{ ride.dropoffAddress }}</td>
+                            <td class="route">{{ ride.pickupAddress }} <span class="muted">→</span> {% if ride.stops is not empty %}<span class="muted">({{ ride.stops|length }} arrêt{{ ride.stops|length > 1 ? 's' }}) →</span> {% endif %}{{ ride.dropoffAddress }}</td>
                             {% if show_driver %}<td>{{ ride.driver ? ride.driver.fullName : '—' }}</td>{% endif %}
                             <td>{{ _self.status(ride.status) }}</td>
                             <td class="num nowrap">{{ ride.price.format }}</td>

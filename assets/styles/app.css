@@ -286,3 +286,17 @@ form ul { list-style: none; padding: 0; margin: .3rem 0 0; color: var(--danger);
 .suggestions li .muted { font-size: .85rem; }
 .slot__suggest { margin: -.2rem 0 .4rem; }
 .slot__suggest .btn { font-size: .75rem; padding: .1rem .45rem; }
+.badge--document-valid { background: #dcfce7; color: #166534; }
+.badge--document-expiring { background: #fef3c7; color: #92400e; }
+.badge--document-expired, .badge--document-missing { background: #fee2e2; color: #991b1b; }
+.inline-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+.slot--absence { border-color: #9ca3af; background: repeating-linear-gradient(135deg, #f3f4f6, #f3f4f6 6px, #e5e7eb 6px, #e5e7eb 12px); }
+.stops .stop-row { display: flex; gap: .5rem; align-items: center; margin-bottom: .4rem; }
+.stops .stop-row input { flex: 1; }
+.complete-form { display: inline-flex; gap: .5rem; align-items: center; }
+.complete-form__waiting { display: inline-flex; gap: .3rem; align-items: center; font-size: .85rem; color: var(--muted); }
+.complete-form__waiting input { width: 4.5rem; }
+.prospect { border: 1px dashed #d1d5db; border-radius: 8px; padding: .5rem 1rem 0; margin: 0 0 1rem; }
+.badge--quote-sent { background: #dbeafe; color: #1e40af; }
+.badge--quote-accepted { background: #dcfce7; color: #166534; }
+.badge--quote-declined, .badge--quote-expired, .badge--quote-cancelled { background: #f3f4f6; color: #4b5563; }
